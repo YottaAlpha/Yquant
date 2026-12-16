@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "FillPolicy": {
+      "description": "Backtest order fill timing relative to signal generation.",
+      "enum": [
+        "next_open",
+        "same_close"
+      ],
+      "title": "FillPolicy",
+      "type": "string"
+    }
+  },
+  "description": "Immutable configuration controlling a deterministic backtest run.",
+  "properties": {
+    "daily_loss_limit_pct": {
+      "anyOf": [
+        {
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Daily Loss Limit Pct"
+    },
+    "fee_multiplier": {
+      "default": 1.0,
+      "minimum": 0.0,
+      "title": "Fee Multiplier",
+      "type": "number"
+    },
+    "fill_policy": {
+      "$ref": "#/$defs/FillPolicy",
+      "default": "next_open"
+    },
+    "initial_cash": {
+      "default": 10000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Initial Cash",
+      "type": "number"
+    },
+    "max_drawdown_kill_switch_pct": {
+      "anyOf": [
+        {
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Drawdown Kill Switch Pct"
+    },
+    "max_gross_exposure": {
+      "default": 1.0,
+      "exclusiveMinimum": 0.0,
+      "maximum": 2.0,
+      "title": "Max Gross Exposure",
+      "type": "number"
+    },
+    "max_industry_weight": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Industry Weight"
+    },
+    "max_order_notional": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Order Notional"
+    },
+    "max_position_weight": {
+      "default": 1.0,
+      "exclusiveMinimum": 0.0,
+      "maximum": 1.0,
+      "title": "Max Position Weight",
+      "type": "number"
+    },
+    "min_cash_buffer_pct": {
+      "default": 0.0,
+      "exclusiveMaximum": 1.0,
+      "minimum": 0.0,
+      "title": "Min Cash Buffer Pct",
+      "type": "number"
+    },
+    "profile_name": {
+      "default": "us_small_cash",
+      "title": "Profile Name",
+      "type": "string"
+    },
+    "slippage_multiplier": {
+      "default": 1.0,
+      "minimum": 0.0,
+      "title": "Slippage Multiplier",
+      "type": "number"
+    }
+  },
+  "title": "BacktestConfig",
+  "type": "object"
+}

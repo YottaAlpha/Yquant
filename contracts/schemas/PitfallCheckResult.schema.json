@@ -1,0 +1,67 @@
+{
+  "$defs": {
+    "PitfallSeverity": {
+      "description": "Traffic-light severity rating for beginner-friendly pitfall checks.",
+      "enum": [
+        "pass",
+        "warn",
+        "fail"
+      ],
+      "title": "PitfallSeverity",
+      "type": "string"
+    }
+  },
+  "description": "Result of one automated quantitative pitfall check.",
+  "properties": {
+    "check_name": {
+      "title": "Check Name",
+      "type": "string"
+    },
+    "evidence": {
+      "additionalProperties": true,
+      "title": "Evidence",
+      "type": "object"
+    },
+    "plain_explanation": {
+      "title": "Plain Explanation",
+      "type": "string"
+    },
+    "score": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Score"
+    },
+    "severity": {
+      "$ref": "#/$defs/PitfallSeverity"
+    },
+    "suggestion": {
+      "title": "Suggestion",
+      "type": "string"
+    },
+    "summary": {
+      "title": "Summary",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "check_name",
+    "title",
+    "severity",
+    "summary",
+    "plain_explanation",
+    "suggestion"
+  ],
+  "title": "PitfallCheckResult",
+  "type": "object"
+}

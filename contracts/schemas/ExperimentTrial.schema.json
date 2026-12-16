@@ -1,0 +1,59 @@
+{
+  "description": "Cross-session trial record used to track multiple testing (anti-p-hacking).",
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "experiment_key": {
+      "description": "Grouping key for multiple-testing count (e.g., snapshot_id + profile).",
+      "title": "Experiment Key",
+      "type": "string"
+    },
+    "max_drawdown_pct": {
+      "default": 0.0,
+      "title": "Max Drawdown Pct",
+      "type": "number"
+    },
+    "notes": {
+      "default": "",
+      "title": "Notes",
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": true,
+      "title": "Params",
+      "type": "object"
+    },
+    "sharpe_ratio": {
+      "default": 0.0,
+      "title": "Sharpe Ratio",
+      "type": "number"
+    },
+    "strategy_name": {
+      "title": "Strategy Name",
+      "type": "string"
+    },
+    "total_return_pct": {
+      "default": 0.0,
+      "title": "Total Return Pct",
+      "type": "number"
+    },
+    "trial_id": {
+      "title": "Trial Id",
+      "type": "string"
+    },
+    "verdict": {
+      "default": "unreviewed",
+      "title": "Verdict",
+      "type": "string"
+    }
+  },
+  "required": [
+    "experiment_key",
+    "strategy_name"
+  ],
+  "title": "ExperimentTrial",
+  "type": "object"
+}

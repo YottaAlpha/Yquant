@@ -1,0 +1,146 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    },
+    "OrderStatus": {
+      "description": "Lifecycle status of an order.",
+      "enum": [
+        "pending",
+        "pending_approval",
+        "approved",
+        "submitted",
+        "filled",
+        "partially_filled",
+        "rejected",
+        "cancelled"
+      ],
+      "title": "OrderStatus",
+      "type": "string"
+    },
+    "OrderType": {
+      "description": "Order execution type.",
+      "enum": [
+        "market",
+        "limit"
+      ],
+      "title": "OrderType",
+      "type": "string"
+    },
+    "Side": {
+      "description": "Order execution direction.",
+      "enum": [
+        "buy",
+        "sell"
+      ],
+      "title": "Side",
+      "type": "string"
+    }
+  },
+  "description": "Concrete, risk-checked broker order.",
+  "properties": {
+    "account_id": {
+      "default": "default",
+      "title": "Account Id",
+      "type": "string"
+    },
+    "asset": {
+      "$ref": "#/$defs/AssetId"
+    },
+    "client_order_id": {
+      "title": "Client Order Id",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "intent_reason": {
+      "default": "",
+      "title": "Intent Reason",
+      "type": "string"
+    },
+    "limit_price": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Limit Price"
+    },
+    "order_id": {
+      "title": "Order Id",
+      "type": "string"
+    },
+    "order_type": {
+      "$ref": "#/$defs/OrderType",
+      "default": "market"
+    },
+    "qty": {
+      "exclusiveMinimum": 0.0,
+      "title": "Qty",
+      "type": "number"
+    },
+    "reference_price": {
+      "default": 0.0,
+      "minimum": 0.0,
+      "title": "Reference Price",
+      "type": "number"
+    },
+    "side": {
+      "$ref": "#/$defs/Side"
+    },
+    "status": {
+      "$ref": "#/$defs/OrderStatus",
+      "default": "pending"
+    },
+    "tags": {
+      "additionalProperties": true,
+      "title": "Tags",
+      "type": "object"
+    },
+    "trade_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trade Date"
+    }
+  },
+  "required": [
+    "asset",
+    "side",
+    "qty"
+  ],
+  "title": "Order",
+  "type": "object"
+}

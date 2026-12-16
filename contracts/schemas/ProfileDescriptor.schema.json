@@ -1,0 +1,88 @@
+{
+  "description": "Machine-readable description of a registered MarketAccountProfile.",
+  "properties": {
+    "allow_fractional": {
+      "title": "Allow Fractional",
+      "type": "boolean"
+    },
+    "allow_short": {
+      "title": "Allow Short",
+      "type": "boolean"
+    },
+    "buy_lot_size": {
+      "title": "Buy Lot Size",
+      "type": "integer"
+    },
+    "currency": {
+      "title": "Currency",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "market": {
+      "title": "Market",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "pdt_equity_threshold": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pdt Equity Threshold"
+    },
+    "pdt_max_day_trades_5d": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pdt Max Day Trades 5D"
+    },
+    "sell_lot_size": {
+      "title": "Sell Lot Size",
+      "type": "integer"
+    },
+    "slippage_bps": {
+      "default": 0.0,
+      "title": "Slippage Bps",
+      "type": "number"
+    },
+    "t_plus_cash_settlement": {
+      "title": "T Plus Cash Settlement",
+      "type": "integer"
+    },
+    "t_plus_share_lock": {
+      "title": "T Plus Share Lock",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "name",
+    "market",
+    "currency",
+    "description",
+    "allow_fractional",
+    "buy_lot_size",
+    "sell_lot_size",
+    "allow_short",
+    "t_plus_share_lock",
+    "t_plus_cash_settlement"
+  ],
+  "title": "ProfileDescriptor",
+  "type": "object"
+}

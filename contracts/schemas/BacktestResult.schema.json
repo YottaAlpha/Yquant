@@ -1,0 +1,690 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    },
+    "BacktestConfig": {
+      "description": "Immutable configuration controlling a deterministic backtest run.",
+      "properties": {
+        "daily_loss_limit_pct": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1.0,
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Daily Loss Limit Pct"
+        },
+        "fee_multiplier": {
+          "default": 1.0,
+          "minimum": 0.0,
+          "title": "Fee Multiplier",
+          "type": "number"
+        },
+        "fill_policy": {
+          "$ref": "#/$defs/FillPolicy",
+          "default": "next_open"
+        },
+        "initial_cash": {
+          "default": 10000.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Initial Cash",
+          "type": "number"
+        },
+        "max_drawdown_kill_switch_pct": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1.0,
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Drawdown Kill Switch Pct"
+        },
+        "max_gross_exposure": {
+          "default": 1.0,
+          "exclusiveMinimum": 0.0,
+          "maximum": 2.0,
+          "title": "Max Gross Exposure",
+          "type": "number"
+        },
+        "max_industry_weight": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 1.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Industry Weight"
+        },
+        "max_order_notional": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Order Notional"
+        },
+        "max_position_weight": {
+          "default": 1.0,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Max Position Weight",
+          "type": "number"
+        },
+        "min_cash_buffer_pct": {
+          "default": 0.0,
+          "exclusiveMaximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Cash Buffer Pct",
+          "type": "number"
+        },
+        "profile_name": {
+          "default": "us_small_cash",
+          "title": "Profile Name",
+          "type": "string"
+        },
+        "slippage_multiplier": {
+          "default": 1.0,
+          "minimum": 0.0,
+          "title": "Slippage Multiplier",
+          "type": "number"
+        }
+      },
+      "title": "BacktestConfig",
+      "type": "object"
+    },
+    "Fill": {
+      "description": "Executed fill resulting from a concrete order.",
+      "properties": {
+        "account_id": {
+          "default": "default",
+          "title": "Account Id",
+          "type": "string"
+        },
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "commission": {
+          "default": 0.0,
+          "title": "Commission",
+          "type": "number"
+        },
+        "fill_id": {
+          "title": "Fill Id",
+          "type": "string"
+        },
+        "filled_at": {
+          "format": "date-time",
+          "title": "Filled At",
+          "type": "string"
+        },
+        "gross_amount": {
+          "title": "Gross Amount",
+          "type": "number"
+        },
+        "net_cash_delta": {
+          "description": "Signed cash flow into account (negative for buys, positive for sells).",
+          "title": "Net Cash Delta",
+          "type": "number"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        },
+        "price": {
+          "exclusiveMinimum": 0.0,
+          "title": "Price",
+          "type": "number"
+        },
+        "qty": {
+          "exclusiveMinimum": 0.0,
+          "title": "Qty",
+          "type": "number"
+        },
+        "realized_pnl": {
+          "default": 0.0,
+          "title": "Realized Pnl",
+          "type": "number"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "regulatory_fee": {
+          "default": 0.0,
+          "title": "Regulatory Fee",
+          "type": "number"
+        },
+        "settle_date": {
+          "format": "date",
+          "title": "Settle Date",
+          "type": "string"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "slippage_cost": {
+          "default": 0.0,
+          "title": "Slippage Cost",
+          "type": "number"
+        },
+        "tax": {
+          "default": 0.0,
+          "title": "Tax",
+          "type": "number"
+        },
+        "trade_date": {
+          "format": "date",
+          "title": "Trade Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "asset",
+        "side",
+        "qty",
+        "price",
+        "gross_amount",
+        "net_cash_delta",
+        "trade_date",
+        "settle_date"
+      ],
+      "title": "Fill",
+      "type": "object"
+    },
+    "FillPolicy": {
+      "description": "Backtest order fill timing relative to signal generation.",
+      "enum": [
+        "next_open",
+        "same_close"
+      ],
+      "title": "FillPolicy",
+      "type": "string"
+    },
+    "NAVSnapshot": {
+      "description": "Daily mark-to-market portfolio valuation record.",
+      "properties": {
+        "account_id": {
+          "title": "Account Id",
+          "type": "string"
+        },
+        "cash": {
+          "title": "Cash",
+          "type": "number"
+        },
+        "daily_return_pct": {
+          "default": 0.0,
+          "title": "Daily Return Pct",
+          "type": "number"
+        },
+        "drawdown_pct": {
+          "default": 0.0,
+          "title": "Drawdown Pct",
+          "type": "number"
+        },
+        "equity": {
+          "title": "Equity",
+          "type": "number"
+        },
+        "market_value": {
+          "title": "Market Value",
+          "type": "number"
+        },
+        "settled_cash": {
+          "title": "Settled Cash",
+          "type": "number"
+        },
+        "trade_date": {
+          "format": "date",
+          "title": "Trade Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account_id",
+        "trade_date",
+        "equity",
+        "cash",
+        "settled_cash",
+        "market_value"
+      ],
+      "title": "NAVSnapshot",
+      "type": "object"
+    },
+    "PerformanceMetrics": {
+      "description": "Standardized quantitative performance and risk summary.",
+      "properties": {
+        "annualized_volatility_pct": {
+          "default": 0.0,
+          "title": "Annualized Volatility Pct",
+          "type": "number"
+        },
+        "benchmark_return_pct": {
+          "default": 0.0,
+          "title": "Benchmark Return Pct",
+          "type": "number"
+        },
+        "cagr_pct": {
+          "default": 0.0,
+          "title": "Cagr Pct",
+          "type": "number"
+        },
+        "calmar_ratio": {
+          "default": 0.0,
+          "title": "Calmar Ratio",
+          "type": "number"
+        },
+        "closed_trades": {
+          "default": 0,
+          "title": "Closed Trades",
+          "type": "integer"
+        },
+        "deflated_sharpe_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deflated Sharpe Ratio"
+        },
+        "excess_return_pct": {
+          "default": 0.0,
+          "title": "Excess Return Pct",
+          "type": "number"
+        },
+        "fee_drag_pct": {
+          "default": 0.0,
+          "title": "Fee Drag Pct",
+          "type": "number"
+        },
+        "max_drawdown_duration_days": {
+          "default": 0,
+          "title": "Max Drawdown Duration Days",
+          "type": "integer"
+        },
+        "max_drawdown_pct": {
+          "default": 0.0,
+          "title": "Max Drawdown Pct",
+          "type": "number"
+        },
+        "profit_factor": {
+          "default": 0.0,
+          "title": "Profit Factor",
+          "type": "number"
+        },
+        "sharpe_ratio": {
+          "default": 0.0,
+          "title": "Sharpe Ratio",
+          "type": "number"
+        },
+        "sortino_ratio": {
+          "default": 0.0,
+          "title": "Sortino Ratio",
+          "type": "number"
+        },
+        "total_fees": {
+          "default": 0.0,
+          "title": "Total Fees",
+          "type": "number"
+        },
+        "total_return_pct": {
+          "default": 0.0,
+          "title": "Total Return Pct",
+          "type": "number"
+        },
+        "total_slippage": {
+          "default": 0.0,
+          "title": "Total Slippage",
+          "type": "number"
+        },
+        "total_trades": {
+          "default": 0,
+          "title": "Total Trades",
+          "type": "integer"
+        },
+        "trials_count": {
+          "default": 1,
+          "title": "Trials Count",
+          "type": "integer"
+        },
+        "turnover_ratio": {
+          "default": 0.0,
+          "title": "Turnover Ratio",
+          "type": "number"
+        },
+        "win_rate_pct": {
+          "default": 0.0,
+          "title": "Win Rate Pct",
+          "type": "number"
+        }
+      },
+      "title": "PerformanceMetrics",
+      "type": "object"
+    },
+    "PriceBasis": {
+      "description": "Explicit historical price adjustment basis.",
+      "enum": [
+        "forward_adjusted",
+        "split_adjusted",
+        "raw"
+      ],
+      "title": "PriceBasis",
+      "type": "string"
+    },
+    "RiskAction": {
+      "description": "Outcome of a deterministic HardRiskGate rule evaluation.",
+      "enum": [
+        "approve",
+        "adjust",
+        "reject",
+        "require_approval"
+      ],
+      "title": "RiskAction",
+      "type": "string"
+    },
+    "RiskDecision": {
+      "description": "Single rule evaluation emitted by :class:`HardRiskGate` with beginner explanations.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RiskAction"
+        },
+        "allowed": {
+          "title": "Allowed",
+          "type": "boolean"
+        },
+        "approved_qty": {
+          "default": 0.0,
+          "title": "Approved Qty",
+          "type": "number"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "original_qty": {
+          "default": 0.0,
+          "title": "Original Qty",
+          "type": "number"
+        },
+        "plain_explanation": {
+          "default": "",
+          "title": "Plain Explanation",
+          "type": "string"
+        },
+        "reason_code": {
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "rule_name": {
+          "title": "Rule Name",
+          "type": "string"
+        },
+        "suggestion": {
+          "default": "",
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "allowed",
+        "action",
+        "rule_name",
+        "reason_code",
+        "message"
+      ],
+      "title": "RiskDecision",
+      "type": "object"
+    },
+    "RiskEvaluation": {
+      "description": "Aggregated outcome of evaluating an order across the full HardRiskGate chain.",
+      "properties": {
+        "allowed": {
+          "title": "Allowed",
+          "type": "boolean"
+        },
+        "approved_qty": {
+          "title": "Approved Qty",
+          "type": "number"
+        },
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/RiskDecision"
+          },
+          "title": "Decisions",
+          "type": "array"
+        },
+        "evaluated_at": {
+          "format": "date-time",
+          "title": "Evaluated At",
+          "type": "string"
+        },
+        "final_action": {
+          "$ref": "#/$defs/RiskAction"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        },
+        "original_qty": {
+          "title": "Original Qty",
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        }
+      },
+      "required": [
+        "order_id",
+        "asset",
+        "side",
+        "final_action",
+        "allowed",
+        "original_qty",
+        "approved_qty"
+      ],
+      "title": "RiskEvaluation",
+      "type": "object"
+    },
+    "Side": {
+      "description": "Order execution direction.",
+      "enum": [
+        "buy",
+        "sell"
+      ],
+      "title": "Side",
+      "type": "string"
+    },
+    "SignalJournalEntry": {
+      "description": "Custom indicator/debug values logged by a beginner via ``ctx.record()``.",
+      "properties": {
+        "trade_date": {
+          "format": "date",
+          "title": "Trade Date",
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": true,
+          "title": "Values",
+          "type": "object"
+        }
+      },
+      "required": [
+        "trade_date"
+      ],
+      "title": "SignalJournalEntry",
+      "type": "object"
+    }
+  },
+  "description": "Complete deterministic output of a backtest run.",
+  "properties": {
+    "assets": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Assets",
+      "type": "array"
+    },
+    "benchmark_curve": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Benchmark Curve",
+      "type": "array"
+    },
+    "config": {
+      "$ref": "#/$defs/BacktestConfig"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "data_sources": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Data Sources",
+      "type": "object"
+    },
+    "end_date": {
+      "title": "End Date",
+      "type": "string"
+    },
+    "equity_curve": {
+      "items": {
+        "$ref": "#/$defs/NAVSnapshot"
+      },
+      "title": "Equity Curve",
+      "type": "array"
+    },
+    "fill_policy": {
+      "$ref": "#/$defs/FillPolicy",
+      "default": "next_open"
+    },
+    "fills": {
+      "items": {
+        "$ref": "#/$defs/Fill"
+      },
+      "title": "Fills",
+      "type": "array"
+    },
+    "metrics": {
+      "$ref": "#/$defs/PerformanceMetrics"
+    },
+    "price_basis": {
+      "$ref": "#/$defs/PriceBasis",
+      "default": "forward_adjusted"
+    },
+    "profile_name": {
+      "title": "Profile Name",
+      "type": "string"
+    },
+    "risk_evaluations": {
+      "items": {
+        "$ref": "#/$defs/RiskEvaluation"
+      },
+      "title": "Risk Evaluations",
+      "type": "array"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "signal_journal": {
+      "items": {
+        "$ref": "#/$defs/SignalJournalEntry"
+      },
+      "title": "Signal Journal",
+      "type": "array"
+    },
+    "snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Snapshot Id"
+    },
+    "start_date": {
+      "title": "Start Date",
+      "type": "string"
+    },
+    "strategy_name": {
+      "title": "Strategy Name",
+      "type": "string"
+    },
+    "strategy_params": {
+      "additionalProperties": true,
+      "title": "Strategy Params",
+      "type": "object"
+    }
+  },
+  "required": [
+    "strategy_name",
+    "assets",
+    "start_date",
+    "end_date",
+    "profile_name",
+    "config",
+    "metrics"
+  ],
+  "title": "BacktestResult",
+  "type": "object"
+}

@@ -1,0 +1,61 @@
+{
+  "$defs": {
+    "SafetyViolation": {
+      "description": "Single safety or static look-ahead violation detected in strategy source code.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "line": {
+          "title": "Line",
+          "type": "integer"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "line",
+        "message"
+      ],
+      "title": "SafetyViolation",
+      "type": "object"
+    }
+  },
+  "description": "Structured output returned by :class:`ASTSafetyGate`.",
+  "properties": {
+    "errors": {
+      "items": {
+        "$ref": "#/$defs/SafetyViolation"
+      },
+      "title": "Errors",
+      "type": "array"
+    },
+    "is_safe": {
+      "title": "Is Safe",
+      "type": "boolean"
+    },
+    "strategy_classes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Strategy Classes",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/SafetyViolation"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "is_safe"
+  ],
+  "title": "SafetyReport",
+  "type": "object"
+}

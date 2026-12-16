@@ -1,0 +1,263 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    },
+    "DayTradeRecord": {
+      "description": "Recorded same-day open-and-close event used for US margin PDT rolling 5-day checks.",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "qty": {
+          "exclusiveMinimum": 0.0,
+          "title": "Qty",
+          "type": "number"
+        },
+        "record_id": {
+          "title": "Record Id",
+          "type": "string"
+        },
+        "trade_date": {
+          "format": "date",
+          "title": "Trade Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset",
+        "trade_date",
+        "qty"
+      ],
+      "title": "DayTradeRecord",
+      "type": "object"
+    },
+    "Position": {
+      "description": "Open portfolio position with explicit T+1 sellable tracking.",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "avg_cost": {
+          "default": 0.0,
+          "title": "Avg Cost",
+          "type": "number"
+        },
+        "last_price": {
+          "default": 0.0,
+          "title": "Last Price",
+          "type": "number"
+        },
+        "locked_qty": {
+          "default": 0.0,
+          "description": "Shares temporarily non-sellable due to T+1 share lock.",
+          "title": "Locked Qty",
+          "type": "number"
+        },
+        "qty": {
+          "default": 0.0,
+          "title": "Qty",
+          "type": "number"
+        }
+      },
+      "required": [
+        "asset"
+      ],
+      "title": "Position",
+      "type": "object"
+    },
+    "SettlementLot": {
+      "description": "Unsettled cash proceeds awaiting T+N settlement (e.g., US cash GFV protection).",
+      "properties": {
+        "amount": {
+          "exclusiveMinimum": 0.0,
+          "title": "Amount",
+          "type": "number"
+        },
+        "lot_id": {
+          "title": "Lot Id",
+          "type": "string"
+        },
+        "settle_date": {
+          "format": "date",
+          "title": "Settle Date",
+          "type": "string"
+        },
+        "source_fill_id": {
+          "default": "",
+          "title": "Source Fill Id",
+          "type": "string"
+        },
+        "trade_date": {
+          "format": "date",
+          "title": "Trade Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "trade_date",
+        "settle_date"
+      ],
+      "title": "SettlementLot",
+      "type": "object"
+    },
+    "ShareLockLot": {
+      "description": "Shares locked from same-day sale until ``unlock_date`` (CN A-share T+1).",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "lot_id": {
+          "title": "Lot Id",
+          "type": "string"
+        },
+        "qty": {
+          "exclusiveMinimum": 0.0,
+          "title": "Qty",
+          "type": "number"
+        },
+        "source_fill_id": {
+          "default": "",
+          "title": "Source Fill Id",
+          "type": "string"
+        },
+        "trade_date": {
+          "format": "date",
+          "title": "Trade Date",
+          "type": "string"
+        },
+        "unlock_date": {
+          "format": "date",
+          "title": "Unlock Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset",
+        "qty",
+        "trade_date",
+        "unlock_date"
+      ],
+      "title": "ShareLockLot",
+      "type": "object"
+    }
+  },
+  "description": "Complete deterministic snapshot of an account's cash, positions, and settlement state.",
+  "properties": {
+    "account_id": {
+      "default": "default",
+      "title": "Account Id",
+      "type": "string"
+    },
+    "base_currency": {
+      "default": "USD",
+      "title": "Base Currency",
+      "type": "string"
+    },
+    "current_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Date"
+    },
+    "day_start_equity": {
+      "default": 10000.0,
+      "title": "Day Start Equity",
+      "type": "number"
+    },
+    "day_trades": {
+      "items": {
+        "$ref": "#/$defs/DayTradeRecord"
+      },
+      "title": "Day Trades",
+      "type": "array"
+    },
+    "fx_rates": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Fx Rates",
+      "type": "object"
+    },
+    "initial_cash": {
+      "default": 10000.0,
+      "title": "Initial Cash",
+      "type": "number"
+    },
+    "peak_equity": {
+      "default": 10000.0,
+      "title": "Peak Equity",
+      "type": "number"
+    },
+    "positions": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Position"
+      },
+      "description": "Mapping from canonical AssetId string to Position.",
+      "title": "Positions",
+      "type": "object"
+    },
+    "profile_name": {
+      "default": "us_small_cash",
+      "title": "Profile Name",
+      "type": "string"
+    },
+    "realized_pnl": {
+      "default": 0.0,
+      "title": "Realized Pnl",
+      "type": "number"
+    },
+    "settled_cash": {
+      "default": 10000.0,
+      "title": "Settled Cash",
+      "type": "number"
+    },
+    "share_locks": {
+      "items": {
+        "$ref": "#/$defs/ShareLockLot"
+      },
+      "title": "Share Locks",
+      "type": "array"
+    },
+    "total_fees_paid": {
+      "default": 0.0,
+      "title": "Total Fees Paid",
+      "type": "number"
+    },
+    "unsettled_lots": {
+      "items": {
+        "$ref": "#/$defs/SettlementLot"
+      },
+      "title": "Unsettled Lots",
+      "type": "array"
+    }
+  },
+  "title": "PortfolioState",
+  "type": "object"
+}

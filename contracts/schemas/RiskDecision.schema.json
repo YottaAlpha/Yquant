@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "RiskAction": {
+      "description": "Outcome of a deterministic HardRiskGate rule evaluation.",
+      "enum": [
+        "approve",
+        "adjust",
+        "reject",
+        "require_approval"
+      ],
+      "title": "RiskAction",
+      "type": "string"
+    }
+  },
+  "description": "Single rule evaluation emitted by :class:`HardRiskGate` with beginner explanations.",
+  "properties": {
+    "action": {
+      "$ref": "#/$defs/RiskAction"
+    },
+    "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+    },
+    "approved_qty": {
+      "default": 0.0,
+      "title": "Approved Qty",
+      "type": "number"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "original_qty": {
+      "default": 0.0,
+      "title": "Original Qty",
+      "type": "number"
+    },
+    "plain_explanation": {
+      "default": "",
+      "title": "Plain Explanation",
+      "type": "string"
+    },
+    "reason_code": {
+      "title": "Reason Code",
+      "type": "string"
+    },
+    "rule_name": {
+      "title": "Rule Name",
+      "type": "string"
+    },
+    "suggestion": {
+      "default": "",
+      "title": "Suggestion",
+      "type": "string"
+    }
+  },
+  "required": [
+    "allowed",
+    "action",
+    "rule_name",
+    "reason_code",
+    "message"
+  ],
+  "title": "RiskDecision",
+  "type": "object"
+}

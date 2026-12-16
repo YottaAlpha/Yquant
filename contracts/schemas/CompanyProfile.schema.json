@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    }
+  },
+  "description": "Company metadata sourced from Yquoter (powers industry concentration risk & context).",
+  "properties": {
+    "asset": {
+      "$ref": "#/$defs/AssetId"
+    },
+    "cik": {
+      "default": "",
+      "title": "Cik",
+      "type": "string"
+    },
+    "data_source": {
+      "default": "yquoter",
+      "title": "Data Source",
+      "type": "string"
+    },
+    "exchange": {
+      "default": "",
+      "title": "Exchange",
+      "type": "string"
+    },
+    "industry": {
+      "default": "Unknown",
+      "title": "Industry",
+      "type": "string"
+    },
+    "listing_date": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Listing Date"
+    },
+    "main_business": {
+      "default": "",
+      "title": "Main Business",
+      "type": "string"
+    },
+    "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+    },
+    "sector": {
+      "default": "",
+      "title": "Sector",
+      "type": "string"
+    }
+  },
+  "required": [
+    "asset"
+  ],
+  "title": "CompanyProfile",
+  "type": "object"
+}

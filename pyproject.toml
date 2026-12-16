@@ -1,0 +1,124 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yquant"
+version = "0.1.0"
+description = "Local-first, beginner-friendly, agent-native quantitative research, pitfall auditing, and risk-gated execution platform built on Yquoter."
+readme = { file = "README.md", content-type = "text/markdown" }
+authors = [{ name = "YottaAlpha", email = "yodeeshi@gmail.com" }]
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+keywords = [
+    "quant",
+    "backtest",
+    "trading",
+    "finance",
+    "yquoter",
+    "risk-management",
+    "mcp",
+    "ai-agent",
+    "multi-agent",
+]
+
+dependencies = [
+    "yquoter>=0.5.0",
+    "pydantic>=2.0.0",
+    "pandas>=1.5.3",
+    "numpy>=1.24.0",
+    "httpx>=0.27.0",
+    "PyYAML>=6.0.0",
+    "python-dotenv>=1.0.0",
+    "tabulate>=0.9.0",
+]
+
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+
+[project.optional-dependencies]
+server = ["mcp>=1.27.0"]
+plotly = ["plotly>=5.0"]
+parquet = ["pyarrow>=12.0"]
+all = [
+    "mcp>=1.27.0",
+    "plotly>=5.0",
+    "pyarrow>=12.0",
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "pytest-asyncio>=0.21",
+    "flake8>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/YottaAlpha/Yquant"
+Documentation = "https://github.com/YottaAlpha/Yquant#readme"
+Source = "https://github.com/YottaAlpha/Yquant"
+Issues = "https://github.com/YottaAlpha/Yquant/issues"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["yquant*"]
+
+[tool.setuptools.package-data]
+"yquant.interfaces" = [
+    "skills/yquant/*.md",
+    "skills/yquant/references/*.md",
+]
+
+[project.scripts]
+yquant = "yquant.interfaces.cli:main"
+yquant-server = "yquant.interfaces.mcp.server:main"
+
+[project.entry-points."yquant.profiles"]
+us_small_cash = "yquant.profiles.us:USSmallCashProfile"
+us_margin_pdt = "yquant.profiles.us:USMarginPDTProfile"
+cn_ashare_t1 = "yquant.profiles.cn:CNAShareT1Profile"
+hk_lot = "yquant.profiles.hk:HKLotProfile"
+
+[project.entry-points."yquant.strategies"]
+sma_cross = "yquant.strategy.builtins.sma_cross:SMACrossStrategy"
+rsi_reversion = "yquant.strategy.builtins.rsi_reversion:RSIReversionStrategy"
+momentum_rotation = "yquant.strategy.builtins.momentum_rotation:MomentumRotationStrategy"
+
+[project.entry-points."yquant.brokers"]
+paper = "yquant.execution.paper_broker:PaperBroker"
+
+[project.entry-points."yquant.risk_rules"]
+drawdown_kill_switch = "yquant.risk.rules:DrawdownKillSwitchRule"
+daily_loss_limit = "yquant.risk.rules:DailyLossLimitRule"
+profile_compliance = "yquant.risk.rules:MarketProfileComplianceRule"
+max_position_weight = "yquant.risk.rules:MaxPositionWeightRule"
+max_industry_weight = "yquant.risk.rules:MaxIndustryWeightRule"
+max_gross_exposure = "yquant.risk.rules:MaxGrossExposureRule"
+min_cash_buffer = "yquant.risk.rules:MinCashBufferRule"
+max_order_notional = "yquant.risk.rules:MaxOrderNotionalRule"
+duplicate_order_guard = "yquant.risk.rules:DuplicateOrderGuardRule"
+
+[project.entry-points."yquant.pitfalls"]
+prefix_invariance_lookahead = "yquant.engine.pitfalls:PrefixInvarianceLookAheadCheck"
+benchmark_beat = "yquant.engine.pitfalls:BenchmarkBeatCheck"
+walk_forward_oos = "yquant.engine.pitfalls:WalkForwardOOSCheck"
+parameter_sensitivity = "yquant.engine.pitfalls:ParameterSensitivityCheck"
+cost_stress = "yquant.engine.pitfalls:CostStressCheck"
+profit_concentration = "yquant.engine.pitfalls:ProfitConcentrationCheck"
+rule_risk_clipping = "yquant.engine.pitfalls:RuleAndRiskClippingCheck"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

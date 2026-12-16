@@ -1,0 +1,151 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    }
+  },
+  "description": "Bitemporal financial statement record strictly PIT-gated by ``available_at``.",
+  "properties": {
+    "asset": {
+      "$ref": "#/$defs/AssetId"
+    },
+    "available_at": {
+      "description": "Point-in-time UTC disclosure timestamp when numbers became public.",
+      "format": "date-time",
+      "title": "Available At",
+      "type": "string"
+    },
+    "data_source": {
+      "default": "sec_edgar",
+      "title": "Data Source",
+      "type": "string"
+    },
+    "disclosure_is_estimated": {
+      "default": false,
+      "description": "True when conservative reporting lag was applied because filing_date was absent.",
+      "title": "Disclosure Is Estimated",
+      "type": "boolean"
+    },
+    "eps": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Eps"
+    },
+    "metrics": {
+      "additionalProperties": true,
+      "title": "Metrics",
+      "type": "object"
+    },
+    "net_income": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Net Income"
+    },
+    "operating_cash_flow": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Operating Cash Flow"
+    },
+    "report_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Fiscal period end date (informational only; never gates visibility).",
+      "title": "Report Date"
+    },
+    "report_type": {
+      "default": "LRB",
+      "description": "Statement type (LRB, ZCFZB, XJLLB, CWBB).",
+      "title": "Report Type",
+      "type": "string"
+    },
+    "revenue": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Revenue"
+    },
+    "total_assets": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Total Assets"
+    },
+    "total_liabilities": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Total Liabilities"
+    }
+  },
+  "required": [
+    "asset",
+    "available_at"
+  ],
+  "title": "FinancialRecord",
+  "type": "object"
+}

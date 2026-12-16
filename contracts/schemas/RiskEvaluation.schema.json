@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    },
+    "RiskAction": {
+      "description": "Outcome of a deterministic HardRiskGate rule evaluation.",
+      "enum": [
+        "approve",
+        "adjust",
+        "reject",
+        "require_approval"
+      ],
+      "title": "RiskAction",
+      "type": "string"
+    },
+    "RiskDecision": {
+      "description": "Single rule evaluation emitted by :class:`HardRiskGate` with beginner explanations.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RiskAction"
+        },
+        "allowed": {
+          "title": "Allowed",
+          "type": "boolean"
+        },
+        "approved_qty": {
+          "default": 0.0,
+          "title": "Approved Qty",
+          "type": "number"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "original_qty": {
+          "default": 0.0,
+          "title": "Original Qty",
+          "type": "number"
+        },
+        "plain_explanation": {
+          "default": "",
+          "title": "Plain Explanation",
+          "type": "string"
+        },
+        "reason_code": {
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "rule_name": {
+          "title": "Rule Name",
+          "type": "string"
+        },
+        "suggestion": {
+          "default": "",
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "allowed",
+        "action",
+        "rule_name",
+        "reason_code",
+        "message"
+      ],
+      "title": "RiskDecision",
+      "type": "object"
+    },
+    "Side": {
+      "description": "Order execution direction.",
+      "enum": [
+        "buy",
+        "sell"
+      ],
+      "title": "Side",
+      "type": "string"
+    }
+  },
+  "description": "Aggregated outcome of evaluating an order across the full HardRiskGate chain.",
+  "properties": {
+    "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+    },
+    "approved_qty": {
+      "title": "Approved Qty",
+      "type": "number"
+    },
+    "asset": {
+      "$ref": "#/$defs/AssetId"
+    },
+    "decisions": {
+      "items": {
+        "$ref": "#/$defs/RiskDecision"
+      },
+      "title": "Decisions",
+      "type": "array"
+    },
+    "evaluated_at": {
+      "format": "date-time",
+      "title": "Evaluated At",
+      "type": "string"
+    },
+    "final_action": {
+      "$ref": "#/$defs/RiskAction"
+    },
+    "order_id": {
+      "title": "Order Id",
+      "type": "string"
+    },
+    "original_qty": {
+      "title": "Original Qty",
+      "type": "number"
+    },
+    "side": {
+      "$ref": "#/$defs/Side"
+    }
+  },
+  "required": [
+    "order_id",
+    "asset",
+    "side",
+    "final_action",
+    "allowed",
+    "original_qty",
+    "approved_qty"
+  ],
+  "title": "RiskEvaluation",
+  "type": "object"
+}

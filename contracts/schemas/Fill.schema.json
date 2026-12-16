@@ -1,0 +1,133 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    },
+    "Side": {
+      "description": "Order execution direction.",
+      "enum": [
+        "buy",
+        "sell"
+      ],
+      "title": "Side",
+      "type": "string"
+    }
+  },
+  "description": "Executed fill resulting from a concrete order.",
+  "properties": {
+    "account_id": {
+      "default": "default",
+      "title": "Account Id",
+      "type": "string"
+    },
+    "asset": {
+      "$ref": "#/$defs/AssetId"
+    },
+    "commission": {
+      "default": 0.0,
+      "title": "Commission",
+      "type": "number"
+    },
+    "fill_id": {
+      "title": "Fill Id",
+      "type": "string"
+    },
+    "filled_at": {
+      "format": "date-time",
+      "title": "Filled At",
+      "type": "string"
+    },
+    "gross_amount": {
+      "title": "Gross Amount",
+      "type": "number"
+    },
+    "net_cash_delta": {
+      "description": "Signed cash flow into account (negative for buys, positive for sells).",
+      "title": "Net Cash Delta",
+      "type": "number"
+    },
+    "order_id": {
+      "title": "Order Id",
+      "type": "string"
+    },
+    "price": {
+      "exclusiveMinimum": 0.0,
+      "title": "Price",
+      "type": "number"
+    },
+    "qty": {
+      "exclusiveMinimum": 0.0,
+      "title": "Qty",
+      "type": "number"
+    },
+    "realized_pnl": {
+      "default": 0.0,
+      "title": "Realized Pnl",
+      "type": "number"
+    },
+    "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+    },
+    "regulatory_fee": {
+      "default": 0.0,
+      "title": "Regulatory Fee",
+      "type": "number"
+    },
+    "settle_date": {
+      "format": "date",
+      "title": "Settle Date",
+      "type": "string"
+    },
+    "side": {
+      "$ref": "#/$defs/Side"
+    },
+    "slippage_cost": {
+      "default": 0.0,
+      "title": "Slippage Cost",
+      "type": "number"
+    },
+    "tax": {
+      "default": 0.0,
+      "title": "Tax",
+      "type": "number"
+    },
+    "trade_date": {
+      "format": "date",
+      "title": "Trade Date",
+      "type": "string"
+    }
+  },
+  "required": [
+    "order_id",
+    "asset",
+    "side",
+    "qty",
+    "price",
+    "gross_amount",
+    "net_cash_delta",
+    "trade_date",
+    "settle_date"
+  ],
+  "title": "Fill",
+  "type": "object"
+}

@@ -1,0 +1,53 @@
+# Python build & cache artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+wheels/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments & local secrets
+.venv/
+venv/
+ENV/
+.env
+.env.*
+!.env.example
+
+# Yquant local runtime data (default lives in ~/.yquant)
+.yquant/
+*.db
+*.db-wal
+*.db-shm
+out/
+logs/
+
+# TypeScript / Node.js harness artifacts
+harness/node_modules/
+harness/dist/
+harness/coverage/
+harness/*.tsbuildinfo
+npm-debug.log*
+
+# AI coding agent local directories & scratch rules
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+.windsurf/
+.opencode/
+.aider*
+
+# Editor & OS metadata
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

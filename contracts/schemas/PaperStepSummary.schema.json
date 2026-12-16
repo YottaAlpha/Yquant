@@ -1,0 +1,526 @@
+{
+  "$defs": {
+    "ApprovalRequest": {
+      "description": "Human-in-the-loop (HITL) approval ticket stored in SQLite.",
+      "properties": {
+        "account_id": {
+          "title": "Account Id",
+          "type": "string"
+        },
+        "approval_id": {
+          "title": "Approval Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decided At"
+        },
+        "decided_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decided By"
+        },
+        "decision_note": {
+          "default": "",
+          "title": "Decision Note",
+          "type": "string"
+        },
+        "order": {
+          "$ref": "#/$defs/Order"
+        },
+        "risk_evaluation": {
+          "$ref": "#/$defs/RiskEvaluation"
+        },
+        "status": {
+          "$ref": "#/$defs/ApprovalStatus",
+          "default": "pending"
+        }
+      },
+      "required": [
+        "account_id",
+        "order",
+        "risk_evaluation"
+      ],
+      "title": "ApprovalRequest",
+      "type": "object"
+    },
+    "ApprovalStatus": {
+      "description": "Human-in-the-loop (HITL) approval ticket state.",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "expired"
+      ],
+      "title": "ApprovalStatus",
+      "type": "string"
+    },
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    },
+    "Fill": {
+      "description": "Executed fill resulting from a concrete order.",
+      "properties": {
+        "account_id": {
+          "default": "default",
+          "title": "Account Id",
+          "type": "string"
+        },
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "commission": {
+          "default": 0.0,
+          "title": "Commission",
+          "type": "number"
+        },
+        "fill_id": {
+          "title": "Fill Id",
+          "type": "string"
+        },
+        "filled_at": {
+          "format": "date-time",
+          "title": "Filled At",
+          "type": "string"
+        },
+        "gross_amount": {
+          "title": "Gross Amount",
+          "type": "number"
+        },
+        "net_cash_delta": {
+          "description": "Signed cash flow into account (negative for buys, positive for sells).",
+          "title": "Net Cash Delta",
+          "type": "number"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        },
+        "price": {
+          "exclusiveMinimum": 0.0,
+          "title": "Price",
+          "type": "number"
+        },
+        "qty": {
+          "exclusiveMinimum": 0.0,
+          "title": "Qty",
+          "type": "number"
+        },
+        "realized_pnl": {
+          "default": 0.0,
+          "title": "Realized Pnl",
+          "type": "number"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "regulatory_fee": {
+          "default": 0.0,
+          "title": "Regulatory Fee",
+          "type": "number"
+        },
+        "settle_date": {
+          "format": "date",
+          "title": "Settle Date",
+          "type": "string"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "slippage_cost": {
+          "default": 0.0,
+          "title": "Slippage Cost",
+          "type": "number"
+        },
+        "tax": {
+          "default": 0.0,
+          "title": "Tax",
+          "type": "number"
+        },
+        "trade_date": {
+          "format": "date",
+          "title": "Trade Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id",
+        "asset",
+        "side",
+        "qty",
+        "price",
+        "gross_amount",
+        "net_cash_delta",
+        "trade_date",
+        "settle_date"
+      ],
+      "title": "Fill",
+      "type": "object"
+    },
+    "Order": {
+      "description": "Concrete, risk-checked broker order.",
+      "properties": {
+        "account_id": {
+          "default": "default",
+          "title": "Account Id",
+          "type": "string"
+        },
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "client_order_id": {
+          "title": "Client Order Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "intent_reason": {
+          "default": "",
+          "title": "Intent Reason",
+          "type": "string"
+        },
+        "limit_price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limit Price"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        },
+        "order_type": {
+          "$ref": "#/$defs/OrderType",
+          "default": "market"
+        },
+        "qty": {
+          "exclusiveMinimum": 0.0,
+          "title": "Qty",
+          "type": "number"
+        },
+        "reference_price": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Reference Price",
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "status": {
+          "$ref": "#/$defs/OrderStatus",
+          "default": "pending"
+        },
+        "tags": {
+          "additionalProperties": true,
+          "title": "Tags",
+          "type": "object"
+        },
+        "trade_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trade Date"
+        }
+      },
+      "required": [
+        "asset",
+        "side",
+        "qty"
+      ],
+      "title": "Order",
+      "type": "object"
+    },
+    "OrderStatus": {
+      "description": "Lifecycle status of an order.",
+      "enum": [
+        "pending",
+        "pending_approval",
+        "approved",
+        "submitted",
+        "filled",
+        "partially_filled",
+        "rejected",
+        "cancelled"
+      ],
+      "title": "OrderStatus",
+      "type": "string"
+    },
+    "OrderType": {
+      "description": "Order execution type.",
+      "enum": [
+        "market",
+        "limit"
+      ],
+      "title": "OrderType",
+      "type": "string"
+    },
+    "RiskAction": {
+      "description": "Outcome of a deterministic HardRiskGate rule evaluation.",
+      "enum": [
+        "approve",
+        "adjust",
+        "reject",
+        "require_approval"
+      ],
+      "title": "RiskAction",
+      "type": "string"
+    },
+    "RiskDecision": {
+      "description": "Single rule evaluation emitted by :class:`HardRiskGate` with beginner explanations.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RiskAction"
+        },
+        "allowed": {
+          "title": "Allowed",
+          "type": "boolean"
+        },
+        "approved_qty": {
+          "default": 0.0,
+          "title": "Approved Qty",
+          "type": "number"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "original_qty": {
+          "default": 0.0,
+          "title": "Original Qty",
+          "type": "number"
+        },
+        "plain_explanation": {
+          "default": "",
+          "title": "Plain Explanation",
+          "type": "string"
+        },
+        "reason_code": {
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "rule_name": {
+          "title": "Rule Name",
+          "type": "string"
+        },
+        "suggestion": {
+          "default": "",
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "allowed",
+        "action",
+        "rule_name",
+        "reason_code",
+        "message"
+      ],
+      "title": "RiskDecision",
+      "type": "object"
+    },
+    "RiskEvaluation": {
+      "description": "Aggregated outcome of evaluating an order across the full HardRiskGate chain.",
+      "properties": {
+        "allowed": {
+          "title": "Allowed",
+          "type": "boolean"
+        },
+        "approved_qty": {
+          "title": "Approved Qty",
+          "type": "number"
+        },
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/RiskDecision"
+          },
+          "title": "Decisions",
+          "type": "array"
+        },
+        "evaluated_at": {
+          "format": "date-time",
+          "title": "Evaluated At",
+          "type": "string"
+        },
+        "final_action": {
+          "$ref": "#/$defs/RiskAction"
+        },
+        "order_id": {
+          "title": "Order Id",
+          "type": "string"
+        },
+        "original_qty": {
+          "title": "Original Qty",
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        }
+      },
+      "required": [
+        "order_id",
+        "asset",
+        "side",
+        "final_action",
+        "allowed",
+        "original_qty",
+        "approved_qty"
+      ],
+      "title": "RiskEvaluation",
+      "type": "object"
+    },
+    "Side": {
+      "description": "Order execution direction.",
+      "enum": [
+        "buy",
+        "sell"
+      ],
+      "title": "Side",
+      "type": "string"
+    }
+  },
+  "description": "Structured summary emitted after one :class:`ExecutionRunner` cycle.",
+  "properties": {
+    "account_id": {
+      "title": "Account Id",
+      "type": "string"
+    },
+    "drawdown_pct": {
+      "default": 0.0,
+      "title": "Drawdown Pct",
+      "type": "number"
+    },
+    "equity": {
+      "default": 0.0,
+      "title": "Equity",
+      "type": "number"
+    },
+    "fills": {
+      "items": {
+        "$ref": "#/$defs/Fill"
+      },
+      "title": "Fills",
+      "type": "array"
+    },
+    "intents_emitted": {
+      "default": 0,
+      "title": "Intents Emitted",
+      "type": "integer"
+    },
+    "market_value": {
+      "default": 0.0,
+      "title": "Market Value",
+      "type": "number"
+    },
+    "pending_approvals": {
+      "items": {
+        "$ref": "#/$defs/ApprovalRequest"
+      },
+      "title": "Pending Approvals",
+      "type": "array"
+    },
+    "profile_name": {
+      "title": "Profile Name",
+      "type": "string"
+    },
+    "rejected_evaluations": {
+      "items": {
+        "$ref": "#/$defs/RiskEvaluation"
+      },
+      "title": "Rejected Evaluations",
+      "type": "array"
+    },
+    "settled_cash": {
+      "default": 0.0,
+      "title": "Settled Cash",
+      "type": "number"
+    },
+    "strategy_name": {
+      "title": "Strategy Name",
+      "type": "string"
+    },
+    "trade_date": {
+      "format": "date",
+      "title": "Trade Date",
+      "type": "string"
+    },
+    "unsettled_cash": {
+      "default": 0.0,
+      "title": "Unsettled Cash",
+      "type": "number"
+    }
+  },
+  "required": [
+    "account_id",
+    "profile_name",
+    "strategy_name",
+    "trade_date"
+  ],
+  "title": "PaperStepSummary",
+  "type": "object"
+}

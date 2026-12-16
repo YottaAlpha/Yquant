@@ -1,0 +1,92 @@
+{
+  "$defs": {
+    "PriceBasis": {
+      "description": "Explicit historical price adjustment basis.",
+      "enum": [
+        "forward_adjusted",
+        "split_adjusted",
+        "raw"
+      ],
+      "title": "PriceBasis",
+      "type": "string"
+    },
+    "Timeframe": {
+      "description": "Supported market bar granularities (V0.1 ships D1; extensible without schema breaks).",
+      "enum": [
+        "1m",
+        "5m",
+        "15m",
+        "1h",
+        "1d",
+        "1w"
+      ],
+      "title": "Timeframe",
+      "type": "string"
+    }
+  },
+  "description": "Immutable provenance & integrity manifest for a pinned dataset snapshot.",
+  "properties": {
+    "assets": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Assets",
+      "type": "array"
+    },
+    "bar_count": {
+      "default": 0,
+      "title": "Bar Count",
+      "type": "integer"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "end_date": {
+      "title": "End Date",
+      "type": "string"
+    },
+    "filing_count": {
+      "default": 0,
+      "title": "Filing Count",
+      "type": "integer"
+    },
+    "price_basis": {
+      "$ref": "#/$defs/PriceBasis",
+      "default": "forward_adjusted"
+    },
+    "sha256": {
+      "default": "",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "sources": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Sources",
+      "type": "object"
+    },
+    "start_date": {
+      "title": "Start Date",
+      "type": "string"
+    },
+    "timeframe": {
+      "$ref": "#/$defs/Timeframe",
+      "default": "1d"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "assets",
+    "start_date",
+    "end_date"
+  ],
+  "title": "SnapshotManifest",
+  "type": "object"
+}
