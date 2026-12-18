@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    },
+    "FillPolicy": {
+      "description": "Order fill timing relative to signal generation (shared by backtest and paper).",
+      "enum": [
+        "next_open",
+        "same_close"
+      ],
+      "title": "FillPolicy",
+      "type": "string"
+    },
+    "OrderIntent": {
+      "description": "Declarative strategy intent prior to portfolio sizing and HardRiskGate checks.",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/AssetId"
+        },
+        "kind": {
+          "enum": [
+            "target_weight",
+            "target_notional",
+            "buy",
+            "sell",
+            "sell_all"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "limit_price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limit Price"
+        },
+        "order_type": {
+          "$ref": "#/$defs/OrderType",
+          "default": "market"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "tags": {
+          "additionalProperties": true,
+          "title": "Tags",
+          "type": "object"
+        },
+        "value": {
+          "default": 0.0,
+          "description": "Target weight [0..1], notional currency, or share quantity depending on kind.",
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "asset",
+        "kind"
+      ],
+      "title": "OrderIntent",
+      "type": "object"
+    },
+    "OrderType": {
+      "description": "Order execution type.",
+      "enum": [
+        "market",
+        "limit"
+      ],
+      "title": "OrderType",
+      "type": "string"
+    }
+  },
+  "description": "Persisted replay cursor and queued next-open intents for crash-safe paper execution.",
+  "properties": {
+    "account_id": {
+      "title": "Account Id",
+      "type": "string"
+    },
+    "fill_policy": {
+      "$ref": "#/$defs/FillPolicy",
+      "default": "next_open"
+    },
+    "last_processed_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Processed Date"
+    },
+    "pending_intents": {
+      "items": {
+        "$ref": "#/$defs/OrderIntent"
+      },
+      "title": "Pending Intents",
+      "type": "array"
+    },
+    "pending_intents_signal_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pending Intents Signal Date"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "account_id"
+  ],
+  "title": "PaperExecutionState",
+  "type": "object"
+}

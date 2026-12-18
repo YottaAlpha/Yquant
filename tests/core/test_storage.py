@@ -16,8 +16,11 @@ from yquant.core.models import (
     AssetId,
     ExperimentTrial,
     Fill,
+    FillPolicy,
     NAVSnapshot,
     Order,
+    OrderIntent,
+    PaperExecutionState,
     PortfolioState,
     RiskAction,
     RiskDecision,
@@ -30,7 +33,7 @@ from yquant.core.storage import SQLiteStorage
 def test_sqlite_storage_full_roundtrip(tmp_path):
     db_file = tmp_path / "test_yquant.db"
     store = SQLiteStorage(db_path=db_file)
-    assert store.get_schema_version() == 1
+    assert store.get_schema_version() == 2
 
     # Save & reload account state across fresh SQLiteStorage handle.
     state = PortfolioState(
@@ -117,3 +120,47 @@ def test_sqlite_storage_full_roundtrip(tmp_path):
     assert count1 == 1
     assert count2 == 2
     assert store_reloaded.count_experiment_trials("snap1:us_small_cash") == 2
+
+    # Persisted paper execution state (replay cursor & pending next-open intents).
+    exec_state = PaperExecutionState(
+        account_id="us_paper_1",
+        fill_policy=FillPolicy.NEXT_OPEN,
+        last_processed_date=date(2026, 2, 2),
+        pending_intents=[OrderIntent.buy("us:AAPL", 1.0, reason="queued")],
+        pending_intents_signal_date=date(2026, 2, 2),
+    )
+    store_reloaded.save_paper_execution_state(exec_state)
+    loaded_exec = SQLiteStorage(db_path=db_file).load_paper_execution_state("us_paper_1")
+    assert loaded_exec is not None
+    assert loaded_exec.last_processed_date == date(2026, 2, 2)
+    assert len(loaded_exec.pending_intents) == 1
+
+
+def test_sqlite_storage_transaction_rolls_back_atomically(tmp_path):
+    db_file = tmp_path / "tx_rollback.db"
+    store = SQLiteStorage(db_path=db_file)
+    initial = PortfolioState(
+        account_id="tx_acct",
+        profile_name="us_small_cash",
+        settled_cash=1000.0,
+        initial_cash=1000.0,
+    )
+    store.save_account(initial)
+
+    with pytest.raises(RuntimeError, match="abort"):
+        with store.transaction():
+            store.save_account(initial.model_copy(update={"settled_cash": 500.0}))
+            store.save_order(
+                Order(
+                    account_id="tx_acct",
+                    asset=AssetId.parse("us:AAPL"),
+                    side=Side.BUY,
+                    qty=1.0,
+                    reference_price=100.0,
+                )
+            )
+            raise RuntimeError("abort mid-transaction")
+
+    reloaded = SQLiteStorage(db_path=db_file)
+    assert reloaded.load_account("tx_acct").settled_cash == pytest.approx(1000.0)
+    assert reloaded.list_orders("tx_acct") == []

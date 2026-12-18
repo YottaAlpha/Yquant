@@ -348,9 +348,11 @@ def _cmd_paper(args: argparse.Namespace) -> int:
             symbols=args.symbols,
             start=args.start,
             end=args.end,
+            as_of=args.as_of,
             params=params or None,
             snapshot_id=args.snapshot,
             require_approval=args.require_approval,
+            fill_policy=args.fill_policy,
             use_mock=args.mock,
         )
         return _emit_ok(summary.model_dump(mode="json"), as_json=args.json)
@@ -360,6 +362,11 @@ def _cmd_paper(args: argparse.Namespace) -> int:
             approve=(act == "approve"),
             decided_by=args.by,
             note=args.note,
+            expected_account_id=getattr(args, "account", None),
+            expected_qty=getattr(args, "qty", None),
+            expected_limit_price=getattr(args, "limit_price", None),
+            reprice_if_stale=bool(getattr(args, "reprice_if_stale", False)),
+            operator_channel="cli",
         )
         return _emit_ok(outcome, as_json=args.json)
     if act == "ledger":
@@ -479,8 +486,15 @@ def build_parser() -> argparse.ArgumentParser:
     pp_step.add_argument("--symbols", default=None)
     pp_step.add_argument("--start", default=None)
     pp_step.add_argument("--end", default=None)
+    pp_step.add_argument("--as-of", default=None, help="Trading date (YYYY-MM-DD) to process.")
     pp_step.add_argument("--snapshot", default=None)
     pp_step.add_argument("--param", action="append")
+    pp_step.add_argument(
+        "--fill-policy",
+        default="next_open",
+        choices=["next_open", "same_close"],
+        help="Order execution timing relative to signal generation (default: next_open).",
+    )
     pp_step.add_argument("--require-approval", action="store_true")
     pp_step.add_argument("--mock", action="store_true")
     pp_step.set_defaults(func=_cmd_paper)
@@ -490,6 +504,17 @@ def build_parser() -> argparse.ArgumentParser:
         pp_dec.add_argument("approval_id")
         pp_dec.add_argument("--by", default="human")
         pp_dec.add_argument("--note", default="")
+        if act == "approve":
+            pp_dec.add_argument("--account", default=None, help="Verify exact account ID.")
+            pp_dec.add_argument("--qty", type=float, default=None, help="Verify exact share qty.")
+            pp_dec.add_argument(
+                "--limit-price", type=float, default=None, help="Verify exact limit price."
+            )
+            pp_dec.add_argument(
+                "--reprice-if-stale",
+                action="store_true",
+                help="Re-price and re-run HardRiskGate if ticket expired.",
+            )
         pp_dec.set_defaults(func=_cmd_paper)
 
     pp_ledger = paper_sub.add_parser("ledger", parents=[common])

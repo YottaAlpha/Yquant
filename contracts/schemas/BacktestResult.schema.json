@@ -126,6 +126,12 @@
           "minimum": 0.0,
           "title": "Slippage Multiplier",
           "type": "number"
+        },
+        "strict_pit": {
+          "default": false,
+          "description": "When True, treat undated or estimated historical fundamentals as unavailable.",
+          "title": "Strict Pit",
+          "type": "boolean"
         }
       },
       "title": "BacktestConfig",
@@ -233,7 +239,7 @@
       "type": "object"
     },
     "FillPolicy": {
-      "description": "Backtest order fill timing relative to signal generation.",
+      "description": "Order fill timing relative to signal generation (shared by backtest and paper).",
       "enum": [
         "next_open",
         "same_close"

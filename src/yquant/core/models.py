@@ -82,7 +82,7 @@ class OrderStatus(str, Enum):
 
 
 class FillPolicy(str, Enum):
-    """Backtest order fill timing relative to signal generation."""
+    """Order fill timing relative to signal generation (shared by backtest and paper)."""
 
     NEXT_OPEN = "next_open"
     SAME_CLOSE = "same_close"
@@ -112,6 +112,13 @@ class ApprovalStatus(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
     EXPIRED = "expired"
+
+
+class CorporateActionType(str, Enum):
+    """Supported offline corporate action event types."""
+
+    SPLIT = "split"
+    CASH_DIVIDEND = "cash_dividend"
 
 
 # ----------------------------------------------------------------------
@@ -283,6 +290,27 @@ class FinancialRecord(BaseModel):
         return value.astimezone(timezone.utc)
 
 
+class CorporateAction(BaseModel):
+    """Point-in-time ex-date split or cash dividend event applied once on ex_date open."""
+
+    action_id: str = Field(default_factory=lambda: new_id("ca"))
+    asset: AssetId
+    action_type: CorporateActionType
+    ex_date: date
+    split_ratio: Optional[float] = Field(
+        default=None,
+        gt=0.0,
+        description="Share multiplier on ex_date (e.g., 2.0 for a 2-for-1 split).",
+    )
+    cash_amount: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        description="Gross cash dividend paid per share held entering ex_date.",
+    )
+    currency: str = "USD"
+    data_source: str = "manual"
+
+
 class SnapshotManifest(BaseModel):
     """Immutable provenance & integrity manifest for a pinned dataset snapshot."""
 
@@ -293,9 +321,24 @@ class SnapshotManifest(BaseModel):
     end_date: str
     timeframe: Timeframe = Timeframe.D1
     price_basis: PriceBasis = PriceBasis.FORWARD_ADJUSTED
+    signal_price_basis: PriceBasis = PriceBasis.FORWARD_ADJUSTED
+    execution_price_basis: PriceBasis = PriceBasis.FORWARD_ADJUSTED
+    benchmark_price_basis: PriceBasis = PriceBasis.FORWARD_ADJUSTED
     bar_count: int = 0
     filing_count: int = 0
+    corporate_action_count: int = 0
     sources: Dict[str, str] = Field(default_factory=dict)
+    currencies: Dict[str, str] = Field(default_factory=dict)
+    units: Dict[str, str] = Field(
+        default_factory=lambda: {
+            "price": "quote_currency_per_share",
+            "volume": "shares",
+            "amount": "quote_currency",
+        }
+    )
+    trading_calendar: str = "observed_union"
+    coverage_gaps: Dict[str, int] = Field(default_factory=dict)
+    library_versions: Dict[str, str] = Field(default_factory=dict)
     sha256: str = ""
 
 
@@ -546,6 +589,7 @@ class PortfolioState(BaseModel):
     day_start_equity: float = 10000.0
     current_date: Optional[date] = None
     fx_rates: Dict[str, float] = Field(default_factory=dict)
+    applied_corporate_actions: List[str] = Field(default_factory=list)
 
     @property
     def unsettled_cash(self) -> float:
@@ -620,8 +664,12 @@ class ApprovalRequest(BaseModel):
     risk_evaluation: RiskEvaluation
     status: ApprovalStatus = ApprovalStatus.PENDING
     created_at: datetime = Field(default_factory=utc_now)
+    expires_at: Optional[datetime] = None
+    expected_qty: Optional[float] = None
+    expected_reference_price: Optional[float] = None
     decided_at: Optional[datetime] = None
     decided_by: Optional[str] = None
+    operator_channel: Optional[str] = None
     decision_note: str = ""
 
 
@@ -636,6 +684,17 @@ class NAVSnapshot(BaseModel):
     market_value: float
     drawdown_pct: float = 0.0
     daily_return_pct: float = 0.0
+
+
+class PaperExecutionState(BaseModel):
+    """Persisted replay cursor and queued next-open intents for crash-safe paper execution."""
+
+    account_id: str
+    fill_policy: FillPolicy = FillPolicy.NEXT_OPEN
+    last_processed_date: Optional[date] = None
+    pending_intents: List[OrderIntent] = Field(default_factory=list)
+    pending_intents_signal_date: Optional[date] = None
+    updated_at: datetime = Field(default_factory=utc_now)
 
 
 # ----------------------------------------------------------------------
@@ -690,6 +749,10 @@ class BacktestConfig(BaseModel):
     max_drawdown_kill_switch_pct: Optional[float] = Field(default=None, gt=0.0, lt=1.0)
     daily_loss_limit_pct: Optional[float] = Field(default=None, gt=0.0, lt=1.0)
     max_order_notional: Optional[float] = Field(default=None, gt=0.0)
+    strict_pit: bool = Field(
+        default=False,
+        description="When True, treat undated or estimated historical fundamentals as unavailable.",
+    )
 
 
 class BacktestResult(BaseModel):

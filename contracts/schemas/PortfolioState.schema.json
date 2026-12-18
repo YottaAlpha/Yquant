@@ -168,6 +168,13 @@
       "title": "Account Id",
       "type": "string"
     },
+    "applied_corporate_actions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Applied Corporate Actions",
+      "type": "array"
+    },
     "base_currency": {
       "default": "USD",
       "title": "Base Currency",

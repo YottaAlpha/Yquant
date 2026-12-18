@@ -103,7 +103,7 @@ class BacktestEngine:
         first_date = panel.dates[0]
         ledger.roll_trading_day(first_date)
         start_ctx = StrategyContext(
-            pit=panel.pit_view(first_date),
+            pit=panel.pit_view(first_date, strict_pit=cfg.strict_pit),
             portfolio=ledger.state,
             profile=resolved_profile,
         )
@@ -119,6 +119,8 @@ class BacktestEngine:
 
         for td in panel.dates:
             ledger.roll_trading_day(td)
+            for ca in panel.corporate_actions_on(td):
+                ledger.apply_corporate_action(ca)
             day_bars = panel.bars_on(td)
 
             # 1. Execute intents queued from previous bar at today's OPEN (NEXT_OPEN policy).
@@ -155,7 +157,7 @@ class BacktestEngine:
                     pos.last_price = price
 
             # 3. Build strict PIT StrategyContext and run strategy.on_bar(ctx).
-            pit = panel.pit_view(td)
+            pit = panel.pit_view(td, strict_pit=cfg.strict_pit)
             ctx = StrategyContext(
                 pit=pit,
                 portfolio=ledger.state,
@@ -206,7 +208,7 @@ class BacktestEngine:
 
         # Lifecycle end hook.
         end_ctx = StrategyContext(
-            pit=panel.pit_view(panel.dates[-1]),
+            pit=panel.pit_view(panel.dates[-1], strict_pit=cfg.strict_pit),
             portfolio=ledger.state,
             profile=resolved_profile,
         )
@@ -324,7 +326,7 @@ class BacktestEngine:
             all_fills.append(applied)
 
             fill_ctx = StrategyContext(
-                pit=panel.pit_view(td),
+                pit=panel.pit_view(td, strict_pit=cfg.strict_pit),
                 portfolio=ledger.state,
                 profile=profile,
             )

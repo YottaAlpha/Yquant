@@ -355,6 +355,11 @@ class YquoterDataFeed(DataFeed):
                     logger.warning("Failed to fetch financials for %s: %s", asset.canonical, exc)
                     financials_by_asset[asset] = []
 
+        currencies_map: Dict[str, str] = {}
+        market_currency = {"us": "USD", "cn": "CNY", "hk": "HKD"}
+        for a in bars_by_asset:
+            currencies_map[a.canonical] = market_currency.get(a.market, "USD")
+
         return MarketDataPanel(
             bars_by_asset,
             filings_by_asset=filings_by_asset,
@@ -363,6 +368,7 @@ class YquoterDataFeed(DataFeed):
             timeframe=timeframe,
             price_basis=price_basis,
             data_sources=sources_map,
+            currencies=currencies_map,
         )
 
     def search_symbols(

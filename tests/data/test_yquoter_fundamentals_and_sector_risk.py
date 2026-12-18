@@ -228,3 +228,95 @@ def test_yquoter_feed_parses_profile_financials_and_conservative_lag(monkeypatch
     assert len(fins) == 1
     assert fins[0].disclosure_is_estimated is True
     assert fins[0].available_at.date() == date(2025, 2, 14)  # report_date + 45d conservative lag
+
+
+def test_strict_pit_excludes_estimated_fundamentals_and_freezes_as_of_hash():
+    """Appending post-cutoff bars, revised filings, and estimated financials keeps evidence_sha256 identical."""
+    from yquant.core.models import FilingEvent
+
+    aapl = AssetId.parse("us:AAPL")
+    base_bars = [
+        _mk_bar(aapl, date(2025, 5, 2), 200.0),
+        _mk_bar(aapl, date(2025, 6, 30), 215.0),
+    ]
+    orig_filing = FilingEvent(
+        asset=aapl,
+        form_type="10-Q",
+        report_date=date(2025, 3, 31),
+        available_at=datetime(2025, 5, 1, 23, 59, 59, tzinfo=timezone.utc),
+        accession_number="0001-25-001",
+        title="Q1 10-Q Original",
+    )
+    dated_fin = FinancialRecord(
+        asset=aapl,
+        report_type="LRB",
+        report_date=date(2025, 3, 31),
+        available_at=datetime(2025, 5, 1, 23, 59, 59, tzinfo=timezone.utc),
+        disclosure_is_estimated=False,
+        revenue=95_000_000_000.0,
+        eps=1.55,
+    )
+    estimated_fin = FinancialRecord(
+        asset=aapl,
+        report_type="LRB",
+        report_date=date(2024, 12, 31),
+        available_at=datetime(2025, 2, 14, 23, 59, 59, tzinfo=timezone.utc),
+        disclosure_is_estimated=True,
+        revenue=120_000_000_000.0,
+        eps=2.10,
+    )
+    panel_before = MarketDataPanel(
+        {aapl: base_bars},
+        filings_by_asset={aapl: [orig_filing]},
+        financials_by_asset={aapl: [estimated_fin, dated_fin]},
+        snapshot_id="snap_v1",
+    )
+
+    # Strict PIT hides estimated fundamentals; beginner mode shows them with an explicit warning.
+    assert len(panel_before.pit_view(date(2025, 6, 30), strict_pit=True).financials()) == 1
+    assert len(panel_before.pit_view(date(2025, 6, 30), strict_pit=False).financials()) == 2
+
+    beginner_summary = panel_before.market_summary(as_of=date(2025, 6, 30), strict_pit=False)
+    assert len(beginner_summary["assets"]["us:AAPL"]["recent_financials"]) == 2
+    assert len(beginner_summary["warnings"]) == 1
+
+    strict_before = panel_before.market_summary(as_of=date(2025, 6, 30), strict_pit=True)
+    assert len(strict_before["assets"]["us:AAPL"]["recent_financials"]) == 1
+    assert strict_before["excluded_estimated_financials"] == 1
+    assert strict_before["warnings"] == []
+
+    # Append future July/August bars, a revised 10-Q/A filing, and a post-cutoff financial record.
+    extended_bars = base_bars + [
+        _mk_bar(aapl, date(2025, 7, 15), 240.0),
+        _mk_bar(aapl, date(2025, 8, 15), 260.0),
+    ]
+    revised_filing = FilingEvent(
+        asset=aapl,
+        form_type="10-Q/A",
+        report_date=date(2025, 3, 31),
+        available_at=datetime(2025, 8, 10, 23, 59, 59, tzinfo=timezone.utc),
+        accession_number="0001-25-002",
+        title="Q1 10-Q Amended Restatement",
+    )
+    future_fin = FinancialRecord(
+        asset=aapl,
+        report_type="LRB",
+        report_date=date(2025, 6, 30),
+        available_at=datetime(2025, 8, 1, 23, 59, 59, tzinfo=timezone.utc),
+        disclosure_is_estimated=False,
+        revenue=99_000_000_000.0,
+        eps=1.62,
+    )
+    panel_after = MarketDataPanel(
+        {aapl: extended_bars},
+        filings_by_asset={aapl: [orig_filing, revised_filing]},
+        financials_by_asset={aapl: [estimated_fin, dated_fin, future_fin]},
+        snapshot_id="snap_v2_extended",
+    )
+
+    strict_after = panel_after.market_summary(as_of=date(2025, 6, 30), strict_pit=True)
+    assert strict_after["evidence_sha256"] == strict_before["evidence_sha256"]
+    assert strict_after["end_date"] == "2025-06-30"
+    assert strict_after["assets"]["us:AAPL"]["end_close"] == pytest.approx(215.0)
+    assert len(strict_after["assets"]["us:AAPL"]["recent_filings"]) == 1
+    assert strict_after["assets"]["us:AAPL"]["recent_filings"][0]["form_type"] == "10-Q"

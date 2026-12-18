@@ -674,6 +674,13 @@ class DuplicateOrderGuardRule(RiskRule):
             return _approve(self.name, ctx.proposed_qty)
 
         for prev in ctx.recent_orders:
+            # Orders from different trading sessions are distinct bars, not duplicate clicks.
+            if (
+                prev.trade_date is not None
+                and ctx.trade_date is not None
+                and prev.trade_date != ctx.trade_date
+            ):
+                continue
             if prev.asset == ctx.order.asset and prev.side == ctx.order.side:
                 elapsed = abs((ctx.now - prev.created_at).total_seconds())
                 if elapsed < cooldown:

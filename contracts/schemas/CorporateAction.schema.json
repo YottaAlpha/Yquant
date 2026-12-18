@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "AssetId": {
+      "description": "Normalized cross-market asset identifier (e.g., ``us:AAPL``, ``cn:600519``).",
+      "properties": {
+        "code": {
+          "description": "Canonical ticker symbol within the market.",
+          "title": "Code",
+          "type": "string"
+        },
+        "market": {
+          "description": "Lowercase market code: us, cn, hk, etc.",
+          "title": "Market",
+          "type": "string"
+        }
+      },
+      "required": [
+        "market",
+        "code"
+      ],
+      "title": "AssetId",
+      "type": "object"
+    },
+    "CorporateActionType": {
+      "description": "Supported offline corporate action event types.",
+      "enum": [
+        "split",
+        "cash_dividend"
+      ],
+      "title": "CorporateActionType",
+      "type": "string"
+    }
+  },
+  "description": "Point-in-time ex-date split or cash dividend event applied once on ex_date open.",
+  "properties": {
+    "action_id": {
+      "title": "Action Id",
+      "type": "string"
+    },
+    "action_type": {
+      "$ref": "#/$defs/CorporateActionType"
+    },
+    "asset": {
+      "$ref": "#/$defs/AssetId"
+    },
+    "cash_amount": {
+      "anyOf": [
+        {
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Gross cash dividend paid per share held entering ex_date.",
+      "title": "Cash Amount"
+    },
+    "currency": {
+      "default": "USD",
+      "title": "Currency",
+      "type": "string"
+    },
+    "data_source": {
+      "default": "manual",
+      "title": "Data Source",
+      "type": "string"
+    },
+    "ex_date": {
+      "format": "date",
+      "title": "Ex Date",
+      "type": "string"
+    },
+    "split_ratio": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Share multiplier on ex_date (e.g., 2.0 for a 2-for-1 split).",
+      "title": "Split Ratio"
+    }
+  },
+  "required": [
+    "asset",
+    "action_type",
+    "ex_date"
+  ],
+  "title": "CorporateAction",
+  "type": "object"
+}

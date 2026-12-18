@@ -15,6 +15,7 @@ from yquant.core.models import (
     BacktestResult,
     DiagnosticReport,
     ExperimentTrial,
+    FillPolicy,
     PortfolioState,
     SnapshotManifest,
     Timeframe,
@@ -27,6 +28,7 @@ from yquant.data.snapshots import SnapshotStore
 from yquant.data.yquoter_feed import YquoterDataFeed
 from yquant.engine.backtest import BacktestEngine
 from yquant.engine.pitfalls import PitfallDetector
+from yquant.engine.sandbox_worker import run_isolated_backtest, run_isolated_diagnose
 from yquant.execution.paper_broker import PaperBroker
 from yquant.execution.runner import ExecutionRunner, PaperStepSummary
 from yquant.profiles.base import MarketAccountProfile
@@ -124,6 +126,8 @@ def inspect_market_context(
     symbols: Optional[Union[str, AssetId, Sequence[Union[str, AssetId]]]] = None,
     start: Optional[str] = None,
     end: Optional[str] = None,
+    as_of: Optional[Union[str, date]] = None,
+    strict_pit: bool = False,
     profile: str = "us_small_cash",
     snapshot_id: Optional[str] = None,
     feed: Optional[DataFeed] = None,
@@ -146,8 +150,9 @@ def inspect_market_context(
         use_mock=use_mock,
         mock_regime=mock_regime,
     )
+    resolved_as_of = date.fromisoformat(as_of) if isinstance(as_of, str) else as_of
     prof = get_profile(profile)
-    summary = panel.market_summary()
+    summary = panel.market_summary(as_of=resolved_as_of, strict_pit=strict_pit)
     summary["profile"] = prof.to_descriptor().model_dump(mode="json")
     return summary
 
@@ -172,6 +177,8 @@ def backtest(
     feed: Optional[DataFeed] = None,
     store: Optional[SnapshotStore] = None,
     source_code: Optional[str] = None,
+    strict_pit: bool = False,
+    isolated: bool = True,
     use_mock: bool = False,
     mock_regime: str = "trend_cycles",
 ) -> BacktestResult:
@@ -189,13 +196,26 @@ def backtest(
         use_mock=use_mock,
         mock_regime=mock_regime,
     )
+    cfg = config or BacktestConfig(
+        profile_name=prof_name,
+        initial_cash=initial_cash,
+        strict_pit=strict_pit,
+    )
+    if strict_pit and not cfg.strict_pit:
+        cfg = cfg.model_copy(update={"strict_pit": True})
+    if source_code is not None and isolated and isinstance(profile, str):
+        return run_isolated_backtest(
+            source_code,
+            resolved_panel,
+            config=cfg,
+            params=params,
+        )
     if source_code is not None:
         cls = ASTSafetyGate().load_strategy_class(source_code)
         strat = cls(**(params or {}))
     else:
         strat = resolve_strategy(strategy, params=params)
 
-    cfg = config or BacktestConfig(profile_name=prof_name, initial_cash=initial_cash)
     return BacktestEngine().run(strat, resolved_panel, config=cfg, profile=profile)
 
 
@@ -214,6 +234,8 @@ def diagnose(
     feed: Optional[DataFeed] = None,
     store: Optional[SnapshotStore] = None,
     source_code: Optional[str] = None,
+    strict_pit: bool = False,
+    isolated: bool = True,
     trials_count: Optional[int] = None,
     record_trial: bool = False,
     storage: Optional[SQLiteStorage] = None,
@@ -234,12 +256,6 @@ def diagnose(
         use_mock=use_mock,
         mock_regime=mock_regime,
     )
-    if source_code is not None:
-        cls = ASTSafetyGate().load_strategy_class(source_code)
-        strat = cls(**(params or {}))
-    else:
-        strat = resolve_strategy(strategy, params=params)
-
     exp_key = (
         f"{resolved_panel.snapshot_id or ','.join(a.canonical for a in resolved_panel.assets)}:"
         f"{resolved_panel.start_date}:{resolved_panel.end_date}:{prof_name}"
@@ -253,14 +269,35 @@ def diagnose(
         else:
             eff_trials = 1
 
-    cfg = config or BacktestConfig(profile_name=prof_name, initial_cash=initial_cash)
-    result, report = PitfallDetector().diagnose(
-        strat,
-        resolved_panel,
-        config=cfg,
-        profile=profile,
-        trials_count=eff_trials,
+    cfg = config or BacktestConfig(
+        profile_name=prof_name,
+        initial_cash=initial_cash,
+        strict_pit=strict_pit,
     )
+    if strict_pit and not cfg.strict_pit:
+        cfg = cfg.model_copy(update={"strict_pit": True})
+
+    if source_code is not None and isolated and isinstance(profile, str):
+        result, report = run_isolated_diagnose(
+            source_code,
+            resolved_panel,
+            config=cfg,
+            params=params,
+            trials_count=eff_trials,
+        )
+    else:
+        if source_code is not None:
+            cls = ASTSafetyGate().load_strategy_class(source_code)
+            strat = cls(**(params or {}))
+        else:
+            strat = resolve_strategy(strategy, params=params)
+        result, report = PitfallDetector().diagnose(
+            strat,
+            resolved_panel,
+            config=cfg,
+            profile=profile,
+            trials_count=eff_trials,
+        )
 
     if record_trial and active_storage is not None:
         active_storage.save_backtest_run(result)
@@ -303,13 +340,21 @@ def paper_status(
     *,
     storage: Optional[SQLiteStorage] = None,
 ) -> Dict[str, Any]:
-    """Inspect current NAV, positions, T+1 locks, settled cash, and pending HITL approvals."""
+    """Inspect current NAV, positions, T+1 locks, settled cash, replay cursor, and approvals."""
     broker = PaperBroker(account_id=account_id, storage=storage)
     state = broker.get_state()
+    exec_state = broker.get_execution_state()
     return {
         "account_id": account_id,
         "profile_name": state.profile_name,
         "base_currency": state.base_currency,
+        "fill_policy": exec_state.fill_policy.value,
+        "last_processed_date": (
+            exec_state.last_processed_date.isoformat()
+            if exec_state.last_processed_date
+            else None
+        ),
+        "pending_intents": [i.model_dump(mode="json") for i in exec_state.pending_intents],
         "equity": round(state.equity, 4),
         "settled_cash": round(state.settled_cash, 4),
         "unsettled_cash": round(state.unsettled_cash, 4),
@@ -342,6 +387,7 @@ def paper_step(
     *,
     start: Optional[str] = None,
     end: Optional[str] = None,
+    as_of: Optional[Union[str, date]] = None,
     params: Optional[Dict[str, Any]] = None,
     snapshot_id: Optional[str] = None,
     panel: Optional[MarketDataPanel] = None,
@@ -349,6 +395,9 @@ def paper_step(
     store: Optional[SnapshotStore] = None,
     risk_config: Optional[RiskConfig] = None,
     require_approval: bool = False,
+    fill_policy: Union[FillPolicy, str] = FillPolicy.NEXT_OPEN,
+    fee_multiplier: float = 1.0,
+    slippage_multiplier: float = 1.0,
     storage: Optional[SQLiteStorage] = None,
     use_mock: bool = False,
     mock_regime: str = "trend_cycles",
@@ -375,8 +424,18 @@ def paper_step(
     )
     if require_approval and not rc.require_human_approval:
         rc = rc.model_copy(update={"require_human_approval": True})
-    runner = ExecutionRunner(broker, risk_config=rc)
-    return runner.step(strat, resolved_panel)
+    resolved_policy = (
+        fill_policy if isinstance(fill_policy, FillPolicy) else FillPolicy(str(fill_policy))
+    )
+    resolved_as_of = date.fromisoformat(as_of) if isinstance(as_of, str) else as_of
+    runner = ExecutionRunner(
+        broker,
+        risk_config=rc,
+        fill_policy=resolved_policy,
+        fee_multiplier=fee_multiplier,
+        slippage_multiplier=slippage_multiplier,
+    )
+    return runner.step(strat, resolved_panel, as_of=resolved_as_of)
 
 
 def paper_approve(
@@ -385,10 +444,15 @@ def paper_approve(
     approve: bool = True,
     decided_by: str = "human",
     note: str = "",
+    expected_account_id: Optional[str] = None,
+    expected_qty: Optional[float] = None,
+    expected_limit_price: Optional[float] = None,
+    reprice_if_stale: bool = False,
+    operator_channel: str = "sdk",
     feed: Optional[DataFeed] = None,
     storage: Optional[SQLiteStorage] = None,
 ) -> Dict[str, Any]:
-    """Explicitly approve or reject a queued HITL paper order."""
+    """Explicitly approve or reject a queued HITL paper order via an operator channel."""
     store = storage or SQLiteStorage()
     req = store.load_approval_request(approval_id)
     if req is None:
@@ -399,10 +463,20 @@ def paper_approve(
             approval_id,
             decided_by=decided_by,
             note=note,
+            expected_account_id=expected_account_id,
+            expected_qty=expected_qty,
+            expected_limit_price=expected_limit_price,
+            reprice_if_stale=reprice_if_stale,
+            operator_channel=operator_channel,
         )
         return {
             "approval": updated.model_dump(mode="json"),
             "fill": fill.model_dump(mode="json"),
         }
-    updated = broker.reject_request(approval_id, decided_by=decided_by, note=note)
+    updated = broker.reject_request(
+        approval_id,
+        decided_by=decided_by,
+        note=note,
+        operator_channel=operator_channel,
+    )
     return {"approval": updated.model_dump(mode="json"), "fill": None}

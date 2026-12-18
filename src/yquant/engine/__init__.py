@@ -28,6 +28,11 @@ from yquant.engine.reporting import (
     render_html_report,
     render_markdown_report,
 )
+from yquant.engine.sandbox_worker import (
+    build_sanitized_worker_env,
+    run_isolated_backtest,
+    run_isolated_diagnose,
+)
 
 __all__ = [
     "BacktestEngine",
@@ -48,4 +53,7 @@ __all__ = [
     "render_equity_svg",
     "render_markdown_report",
     "render_html_report",
+    "build_sanitized_worker_env",
+    "run_isolated_backtest",
+    "run_isolated_diagnose",
 ]

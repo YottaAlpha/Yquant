@@ -46,6 +46,55 @@
           "title": "Decision Note",
           "type": "string"
         },
+        "expected_qty": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Qty"
+        },
+        "expected_reference_price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Reference Price"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires At"
+        },
+        "operator_channel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Operator Channel"
+        },
         "order": {
           "$ref": "#/$defs/Order"
         },
@@ -197,6 +246,15 @@
       ],
       "title": "Fill",
       "type": "object"
+    },
+    "FillPolicy": {
+      "description": "Order fill timing relative to signal generation (shared by backtest and paper).",
+      "enum": [
+        "next_open",
+        "same_close"
+      ],
+      "title": "FillPolicy",
+      "type": "string"
     },
     "Order": {
       "description": "Concrete, risk-checked broker order.",
@@ -460,6 +518,10 @@
       "title": "Equity",
       "type": "number"
     },
+    "fill_policy": {
+      "$ref": "#/$defs/FillPolicy",
+      "default": "next_open"
+    },
     "fills": {
       "items": {
         "$ref": "#/$defs/Fill"
@@ -484,6 +546,16 @@
       "title": "Pending Approvals",
       "type": "array"
     },
+    "pending_intents_executed": {
+      "default": 0,
+      "title": "Pending Intents Executed",
+      "type": "integer"
+    },
+    "pending_intents_queued": {
+      "default": 0,
+      "title": "Pending Intents Queued",
+      "type": "integer"
+    },
     "profile_name": {
       "title": "Profile Name",
       "type": "string"
@@ -499,6 +571,11 @@
       "default": 0.0,
       "title": "Settled Cash",
       "type": "number"
+    },
+    "skipped_duplicate": {
+      "default": false,
+      "title": "Skipped Duplicate",
+      "type": "boolean"
     },
     "strategy_name": {
       "title": "Strategy Name",

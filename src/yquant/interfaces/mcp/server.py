@@ -14,12 +14,14 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import sys
 from typing import Any, Dict, Optional
 
 import yquoter
 
 from yquant.core.config import allow_live_trading, get_db_path, get_snapshot_dir
+from yquant.core.exceptions import ExecutionError
 from yquant.core.logger import setup_logging
 from yquant.core.models import BacktestConfig, ExperimentTrial
 from yquant.core.storage import SQLiteStorage
@@ -144,6 +146,8 @@ async def inspect_market_context(
     symbols: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    as_of: Optional[str] = None,
+    strict_pit: bool = False,
     profile: str = "us_small_cash",
     snapshot_id: Optional[str] = None,
     use_mock: bool = False,
@@ -156,6 +160,8 @@ async def inspect_market_context(
             symbols=symbols,
             start=start_date,
             end=end_date,
+            as_of=as_of,
+            strict_pit=strict_pit,
             profile=profile,
             snapshot_id=snapshot_id,
             use_mock=use_mock,
@@ -200,6 +206,7 @@ async def run_backtest(
     source_code: Optional[str] = None,
     max_position_weight: float = 1.0,
     max_industry_weight: Optional[float] = None,
+    strict_pit: bool = False,
     use_mock: bool = False,
     mock_regime: str = "trend_cycles",
 ) -> str:
@@ -211,6 +218,7 @@ async def run_backtest(
             initial_cash=initial_cash,
             max_position_weight=max_position_weight,
             max_industry_weight=max_industry_weight,
+            strict_pit=strict_pit,
         )
         res = await asyncio.to_thread(
             sdk_backtest,
@@ -271,6 +279,7 @@ async def diagnose_strategy(
     params_json: Optional[str] = None,
     snapshot_id: Optional[str] = None,
     source_code: Optional[str] = None,
+    strict_pit: bool = False,
     trials_count: Optional[int] = None,
     record_trial: bool = True,
     include_markdown: bool = False,
@@ -291,6 +300,7 @@ async def diagnose_strategy(
             params=params,
             snapshot_id=snapshot_id,
             source_code=source_code,
+            strict_pit=strict_pit,
             trials_count=trials_count,
             record_trial=record_trial,
             use_mock=use_mock,
@@ -383,9 +393,11 @@ async def paper_step(
     symbols: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    as_of: Optional[str] = None,
     params_json: Optional[str] = None,
     snapshot_id: Optional[str] = None,
     require_approval: bool = True,
+    fill_policy: str = "next_open",
     use_mock: bool = False,
     mock_regime: str = "trend_cycles",
 ) -> str:
@@ -399,9 +411,11 @@ async def paper_step(
             symbols,
             start=start_date,
             end=end_date,
+            as_of=as_of,
             params=params,
             snapshot_id=snapshot_id,
             require_approval=require_approval,
+            fill_policy=fill_policy,
             use_mock=use_mock,
             mock_regime=mock_regime,
         )
@@ -410,32 +424,53 @@ async def paper_step(
         return _err(exc)
 
 
+def _mcp_operator_approve_enabled() -> bool:
+    return os.environ.get("YQUANT_MCP_ENABLE_OPERATOR_APPROVE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+
+
 async def paper_approve(
     approval_id: str,
     approve: bool = True,
     decided_by: str = "human",
     note: str = "",
 ) -> str:
-    """Human-only HITL decision handler for queued paper orders.
+    """Operator-only HITL decision handler for queued paper orders.
 
-    NOTE: Excluded from every LLM Agent role's tool allowlist in Yquant's
-    TypeScript Harness; invoked strictly via explicit human confirmation.
+    Disabled on the agent-facing MCP channel by default so external LLM hosts
+    cannot self-approve queued orders. Human operators authorize orders via
+    the operator CLI (``yquant paper approve <approval_id>``) or Python SDK.
     """
     try:
+        if not _mcp_operator_approve_enabled():
+            raise ExecutionError(
+                "paper_approve is disabled on the agent-facing MCP channel. "
+                "Authorize queued paper orders strictly via the operator CLI "
+                "(`yquant paper approve <approval_id> --by <operator>`) or Python SDK."
+            )
         outcome = await asyncio.to_thread(
             sdk_paper_approve,
             approval_id,
             approve=approve,
             decided_by=decided_by,
             note=note,
+            operator_channel="mcp_operator",
         )
         return _ok(outcome)
     except Exception as exc:
         return _err(exc)
 
 
-def create_mcp_server():
-    """Instantiate and register all 13 Yquant MCP tools (supports ``mcp >= 2.0`` and ``mcp 1.x``)."""
+def create_mcp_server(*, include_operator_tools: bool = False):
+    """Instantiate and register Yquant MCP tools (supports ``mcp >= 2.0`` and ``mcp 1.x``).
+
+    By default registers the 12 agent-safe read/research/proposal tools and
+    excludes ``paper_approve`` so agent-facing MCP clients cannot authorize
+    orders directly.
+    """
     try:
         from mcp.server.mcpserver import MCPServer as _ServerCls
     except ModuleNotFoundError:
@@ -446,8 +481,8 @@ def create_mcp_server():
         instructions=(
             "Deterministic cross-market quantitative research, 7-point pitfall auditing, "
             "HardRiskGate compliance, and persistent SQLite paper-trading server built on Yquoter. "
-            "Always run validate_strategy_code before executing untrusted strategy code and "
-            "never auto-approve human-only paper_approve tickets."
+            "Always run validate_strategy_code before executing untrusted strategy code. "
+            "Human order approval is isolated to the operator CLI (`yquant paper approve`)."
         ),
     )
     tool_specs = [
@@ -463,8 +498,11 @@ def create_mcp_server():
         (paper_create_account, "Create a persistent local SQLite paper-trading account."),
         (paper_status, "Inspect paper account NAV, cash settlement, positions, and pending approvals."),
         (paper_step, "Run one strategy cycle through HardRiskGate (queues HITL approval orders)."),
-        (paper_approve, "Human-only HITL approval/rejection for a queued paper order."),
     ]
+    if include_operator_tools or _mcp_operator_approve_enabled():
+        tool_specs.append(
+            (paper_approve, "Operator-only HITL approval/rejection for a queued paper order.")
+        )
     for fn, desc in tool_specs:
         server.tool(description=desc)(fn)
     return server

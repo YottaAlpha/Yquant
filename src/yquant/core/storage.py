@@ -16,6 +16,7 @@ from datetime import datetime
 import json
 from pathlib import Path
 import sqlite3
+import threading
 from typing import Any, Iterator, List, Optional
 
 from yquant.core.config import get_db_path
@@ -28,12 +29,13 @@ from yquant.core.models import (
     Fill,
     NAVSnapshot,
     Order,
+    PaperExecutionState,
     PortfolioState,
     RiskEvaluation,
     utc_now,
 )
 
-_CURRENT_SCHEMA_VERSION = 1
+_CURRENT_SCHEMA_VERSION = 2
 
 _SCHEMA_V1_SQL = """
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -127,6 +129,17 @@ CREATE TABLE IF NOT EXISTS experiment_trials (
 CREATE INDEX IF NOT EXISTS idx_trials_experiment ON experiment_trials(experiment_key, created_at);
 """
 
+_SCHEMA_V2_SQL = """
+CREATE TABLE IF NOT EXISTS paper_execution_state (
+    account_id TEXT PRIMARY KEY,
+    fill_policy TEXT NOT NULL,
+    last_processed_date TEXT,
+    pending_intents_signal_date TEXT,
+    payload_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"""
+
 
 class SQLiteStorage:
     """Thread-safe WAL-mode SQLite persistence repository for Yquant."""
@@ -141,10 +154,60 @@ class SQLiteStorage:
         """
         self.db_path = Path(db_path).expanduser().resolve() if db_path is not None else get_db_path()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._local = threading.local()
         self._initialize_schema()
 
     @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """Execute multiple repository mutations inside one atomic SQLite transaction.
+
+        Nested ``transaction()`` blocks reuse the active connection on the
+        current thread and commit only when the outermost block exits without
+        raising. Any exception rolls back every write performed in the unit of
+        work.
+        """
+        depth = int(getattr(self._local, "tx_depth", 0))
+        if depth > 0:
+            self._local.tx_depth = depth + 1
+            try:
+                yield self._local.tx_conn
+            finally:
+                self._local.tx_depth = depth
+            return
+
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA foreign_keys=ON;")
+            conn.execute("BEGIN IMMEDIATE;")
+            self._local.tx_conn = conn
+            self._local.tx_depth = 1
+            yield conn
+            conn.execute("COMMIT;")
+        except sqlite3.Error as exc:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK;")
+            raise StorageError(f"SQLite transaction failed on {self.db_path}: {exc}") from exc
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK;")
+            raise
+        finally:
+            self._local.tx_depth = 0
+            self._local.tx_conn = None
+            conn.close()
+
+    @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
+        active_conn = getattr(self._local, "tx_conn", None)
+        if active_conn is not None:
+            try:
+                yield active_conn
+            except sqlite3.Error as exc:
+                raise StorageError(f"SQLite operation failed on {self.db_path}: {exc}") from exc
+            return
+
         conn = sqlite3.connect(str(self.db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         try:
@@ -161,6 +224,7 @@ class SQLiteStorage:
     def _initialize_schema(self) -> None:
         with self._connect() as conn:
             conn.executescript(_SCHEMA_V1_SQL)
+            conn.executescript(_SCHEMA_V2_SQL)
             row = conn.execute("SELECT MAX(version) AS v FROM schema_version").fetchone()
             current = int(row["v"]) if row and row["v"] is not None else 0
             if current < _CURRENT_SCHEMA_VERSION:
@@ -213,6 +277,56 @@ class SQLiteStorage:
                 "SELECT state_json FROM accounts ORDER BY account_id ASC"
             ).fetchall()
         return [PortfolioState.model_validate_json(r["state_json"]) for r in rows]
+
+    def save_paper_execution_state(self, state: PaperExecutionState) -> None:
+        """Upsert persisted replay cursor and queued next-open intents for an account."""
+        payload = state.model_dump_json()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO paper_execution_state (
+                    account_id, fill_policy, last_processed_date,
+                    pending_intents_signal_date, payload_json, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(account_id) DO UPDATE SET
+                    fill_policy = excluded.fill_policy,
+                    last_processed_date = excluded.last_processed_date,
+                    pending_intents_signal_date = excluded.pending_intents_signal_date,
+                    payload_json = excluded.payload_json,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    state.account_id,
+                    state.fill_policy.value,
+                    state.last_processed_date.isoformat() if state.last_processed_date else None,
+                    (
+                        state.pending_intents_signal_date.isoformat()
+                        if state.pending_intents_signal_date
+                        else None
+                    ),
+                    payload,
+                    utc_now().isoformat(),
+                ),
+            )
+
+    def load_paper_execution_state(self, account_id: str) -> Optional[PaperExecutionState]:
+        """Load persisted :class:`PaperExecutionState`, or ``None`` if absent."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT payload_json FROM paper_execution_state WHERE account_id = ?",
+                (account_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return PaperExecutionState.model_validate_json(row["payload_json"])
+
+    def reset_account_execution_state(self, account_id: str) -> None:
+        """Clear persisted execution cursor and queued intents when recreating an account."""
+        with self._connect() as conn:
+            conn.execute(
+                "DELETE FROM paper_execution_state WHERE account_id = ?",
+                (account_id,),
+            )
 
     # ------------------------------------------------------------------
     # Orders, Fills & Risk Audit Decisions

@@ -11,6 +11,8 @@ from typing import Dict, List, Optional, Set
 
 from yquant.core.models import (
     AssetId,
+    CorporateAction,
+    CorporateActionType,
     DayTradeRecord,
     Fill,
     NAVSnapshot,
@@ -112,6 +114,44 @@ class PortfolioLedger:
         if is_new_day:
             self.state.day_start_equity = self.state.equity
             self.state.current_date = trade_date
+
+    def apply_corporate_action(self, action: CorporateAction) -> bool:
+        """Apply a split or cash dividend once on ``ex_date`` prior to open trading.
+
+        Returns ``True`` if an open position was adjusted or credited; returns
+        ``False`` when the action was already applied or no shares were held.
+        """
+        if action.action_id in self.state.applied_corporate_actions:
+            return False
+
+        key = action.asset.canonical
+        pos = self.state.positions.get(key)
+        affected = False
+
+        if pos is not None and pos.qty > 1e-8:
+            if action.action_type == CorporateActionType.SPLIT and action.split_ratio:
+                ratio = float(action.split_ratio)
+                pos.qty = round(pos.qty * ratio, 8)
+                pos.avg_cost = round(pos.avg_cost / ratio, 8)
+                pos.last_price = round(pos.last_price / ratio, 8)
+                locked_total = 0.0
+                for lock in self.state.share_locks:
+                    if lock.asset == action.asset:
+                        lock.qty = round(lock.qty * ratio, 8)
+                        locked_total += lock.qty
+                pos.locked_qty = min(pos.qty, locked_total)
+                affected = True
+            elif action.action_type == CorporateActionType.CASH_DIVIDEND and action.cash_amount:
+                payout = round(pos.qty * float(action.cash_amount), 6)
+                if payout > 0.0:
+                    self.state.settled_cash = round(self.state.settled_cash + payout, 6)
+                    self.state.realized_pnl = round(self.state.realized_pnl + payout, 6)
+                    affected = True
+
+        self.state.applied_corporate_actions.append(action.action_id)
+        if self.state.equity > self.state.peak_equity:
+            self.state.peak_equity = self.state.equity
+        return affected
 
     def was_bought_today(self, asset: AssetId, trade_date: date) -> bool:
         """Return True if *asset* was purchased on *trade_date* (for PDT day-trade detection)."""

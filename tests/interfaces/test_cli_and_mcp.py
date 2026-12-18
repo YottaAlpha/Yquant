@@ -161,3 +161,21 @@ async def test_mcp_server_all_core_tools_and_server_construction(monkeypatch, tm
 
     p_stat = json.loads(await mcp_server.paper_status("mcp_acct"))
     assert p_stat["data"]["equity"] == pytest.approx(5000.0)
+
+
+@pytest.mark.asyncio
+async def test_mcp_disables_paper_approve_by_default_and_operator_cli_authorizes(monkeypatch, tmp_path):
+    """Agent-facing MCP excludes paper_approve by default; operator CLI handles authorization."""
+    monkeypatch.setenv("YQUANT_HOME", str(tmp_path / "op_mcp_home"))
+    monkeypatch.delenv("YQUANT_MCP_ENABLE_OPERATOR_APPROVE", raising=False)
+
+    srv = mcp_server.create_mcp_server()
+    tools = await srv.list_tools()
+    tool_names = {t.name for t in tools}
+    assert "paper_step" in tool_names
+    assert "paper_approve" not in tool_names
+
+    # Direct MCP paper_approve call must be refused unless operator override is explicitly set.
+    denied = json.loads(await mcp_server.paper_approve("apr_nonexistent"))
+    assert denied["status"] == "error"
+    assert "disabled on the agent-facing MCP channel" in denied["error"]

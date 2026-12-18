@@ -38,19 +38,53 @@
       "title": "Bar Count",
       "type": "integer"
     },
+    "benchmark_price_basis": {
+      "$ref": "#/$defs/PriceBasis",
+      "default": "forward_adjusted"
+    },
+    "corporate_action_count": {
+      "default": 0,
+      "title": "Corporate Action Count",
+      "type": "integer"
+    },
+    "coverage_gaps": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Coverage Gaps",
+      "type": "object"
+    },
     "created_at": {
       "format": "date-time",
       "title": "Created At",
       "type": "string"
     },
+    "currencies": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Currencies",
+      "type": "object"
+    },
     "end_date": {
       "title": "End Date",
       "type": "string"
+    },
+    "execution_price_basis": {
+      "$ref": "#/$defs/PriceBasis",
+      "default": "forward_adjusted"
     },
     "filing_count": {
       "default": 0,
       "title": "Filing Count",
       "type": "integer"
+    },
+    "library_versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Library Versions",
+      "type": "object"
     },
     "price_basis": {
       "$ref": "#/$defs/PriceBasis",
@@ -60,6 +94,10 @@
       "default": "",
       "title": "Sha256",
       "type": "string"
+    },
+    "signal_price_basis": {
+      "$ref": "#/$defs/PriceBasis",
+      "default": "forward_adjusted"
     },
     "snapshot_id": {
       "title": "Snapshot Id",
@@ -79,6 +117,18 @@
     "timeframe": {
       "$ref": "#/$defs/Timeframe",
       "default": "1d"
+    },
+    "trading_calendar": {
+      "default": "observed_union",
+      "title": "Trading Calendar",
+      "type": "string"
+    },
+    "units": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Units",
+      "type": "object"
     }
   },
   "required": [
