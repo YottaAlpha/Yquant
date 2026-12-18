@@ -46,6 +46,9 @@ npm-debug.log*
 .opencode/
 .aider*
 
+# Internal planning & roadmap drafts (local-only)
+docs/internal/
+
 # Editor & OS metadata
 .idea/
 .vscode/
