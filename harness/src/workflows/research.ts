@@ -88,12 +88,116 @@ export type MarketContextBrief = z.infer<typeof MarketContextBriefSchema>;
 export type StrategyDraft = z.infer<typeof StrategyDraftSchema>;
 export type CoachCritique = z.infer<typeof CoachCritiqueSchema>;
 
+export interface FrozenEvidenceBundle {
+  as_of: string;
+  strict_pit: boolean;
+  market_context: Record<string, unknown>;
+  yquoter_supplement: Record<string, unknown>;
+  evidence_sha256: string;
+}
+
+function canonicalizeValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeValue);
+  }
+  if (value !== null && typeof value === "object") {
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const v = (value as Record<string, unknown>)[key];
+      if (v !== undefined) {
+        sorted[key] = canonicalizeValue(v);
+      }
+    }
+    return sorted;
+  }
+  return value;
+}
+
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(canonicalizeValue(value));
+}
+
+export function sha256Hex(text: string): string {
+  return crypto.createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function extractIsoDate(record: Record<string, unknown>, dateFields: string[]): string | null {
+  for (const field of dateFields) {
+    const raw = record[field];
+    if (typeof raw !== "string" || !raw.trim()) {
+      continue;
+    }
+    const trimmed = raw.trim();
+    const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) {
+      return match[1];
+    }
+    const parsed = Date.parse(trimmed);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).toISOString().slice(0, 10);
+    }
+  }
+  return null;
+}
+
+export function filterRecordsByAsOf(
+  records: unknown,
+  asOfIso: string,
+  dateFields: string[],
+  strictPit: boolean
+): Array<Record<string, unknown>> {
+  if (!Array.isArray(records)) {
+    return [];
+  }
+  const kept: Array<Record<string, unknown>> = [];
+  for (const item of records) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      continue;
+    }
+    const rec = item as Record<string, unknown>;
+    const itemDate = extractIsoDate(rec, dateFields);
+    if (itemDate === null) {
+      if (!strictPit) {
+        kept.push(rec);
+      }
+      continue;
+    }
+    if (itemDate <= asOfIso) {
+      kept.push(rec);
+    }
+  }
+  kept.sort((a, b) => canonicalJson(a).localeCompare(canonicalJson(b)));
+  return kept;
+}
+
+function buildFrozenEvidenceBundle(
+  raw: MarketContextSummary,
+  yquoterSupplement: Record<string, unknown>,
+  asOf: string,
+  strictPit: boolean
+): FrozenEvidenceBundle {
+  // Exclude volatile snapshot_id so identical cutoff-bounded evidence hashes identically across snapshots.
+  const { snapshot_id: _ignoredSnapshotId, ...stableMarketContext } = raw;
+  const payload = {
+    as_of: asOf,
+    strict_pit: strictPit,
+    market_context: canonicalizeValue(stableMarketContext) as Record<string, unknown>,
+    yquoter_supplement: canonicalizeValue(yquoterSupplement) as Record<string, unknown>,
+  };
+  return {
+    ...payload,
+    evidence_sha256: sha256Hex(canonicalJson(payload)),
+  };
+}
+
 export interface ResearchState extends Record<string, unknown> {
   sessionId: string;
   idea: string;
   symbols: string;
   startDate: string;
   endDate: string;
+  researchAsOf: string;
+  strictPit: boolean;
   profile: string;
   initialCash: number;
   useMockData: boolean;
@@ -101,6 +205,9 @@ export interface ResearchState extends Record<string, unknown> {
   snapshotId?: string;
   marketContextRaw?: MarketContextSummary;
   yquoterResearchSupplement?: Record<string, unknown>;
+  frozenEvidence?: FrozenEvidenceBundle;
+  contextPromptSha256?: string;
+  architectPromptSha256?: string;
   contextBrief?: MarketContextBrief;
   round: number;
   maxRounds: number;
@@ -124,6 +231,8 @@ export interface ResearchRequest {
   symbols: string;
   startDate: string;
   endDate?: string;
+  asOf?: string;
+  strictPit?: boolean;
   profile?: string;
   initialCash?: number;
   maxRounds?: number;
@@ -143,20 +252,20 @@ export interface ResearchRunDependencies {
 }
 
 function buildContextPrompt(
-  raw: MarketContextSummary,
+  evidence: FrozenEvidenceBundle,
   idea: string,
-  profile: string,
-  yquoterSupplement?: Record<string, unknown>
+  profile: string
 ): string {
   const blocks = [
     `User trading idea: ${idea}`,
     `Target profile: ${profile}`,
-    `Deterministic Yquant market context JSON:\n${JSON.stringify(raw, null, 2)}`,
+    `Research as-of cutoff: ${evidence.as_of} (strict_pit=${evidence.strict_pit}, evidence_sha256=${evidence.evidence_sha256})`,
+    `Deterministic Yquant market context JSON:\n${JSON.stringify(evidence.market_context, null, 2)}`,
   ];
-  if (yquoterSupplement && Object.keys(yquoterSupplement).length > 0) {
+  if (Object.keys(evidence.yquoter_supplement).length > 0) {
     blocks.push(
-      `Federated Yquoter Fundamental & Catalyst Research (profiles, filings, news):\n${JSON.stringify(
-        yquoterSupplement,
+      `Federated Yquoter Fundamental & Catalyst Research (strictly filtered <= ${evidence.as_of}):\n${JSON.stringify(
+        evidence.yquoter_supplement,
         null,
         2
       )}`
@@ -276,9 +385,11 @@ export async function runResearchWorkflow(
     const rawContext = (await scoped.invoke("context_analyst", "inspect_market_context", {
       snapshot_id: snapshotId,
       profile: state.profile,
+      as_of: state.researchAsOf,
+      strict_pit: state.strictPit,
     })) as MarketContextSummary;
 
-    // Optional federated Yquoter enrichment (profile, filings, news) via read-only context_analyst policy.
+    // Optional federated Yquoter enrichment strictly bounded by researchAsOf cutoff.
     const yquoterSupplement: Record<string, unknown> = {};
     if (deps.yquoter) {
       const symbolList = state.symbols
@@ -301,22 +412,34 @@ export async function runResearchWorkflow(
           // Non-fatal: proceed with available tools.
         }
         try {
-          entry.news = await scoped.invoke("context_analyst", "stock_news", {
+          const rawNews = await scoped.invoke("context_analyst", "stock_news", {
             market: mkt.toLowerCase(),
             code: code.toUpperCase(),
-            limit: 5,
+            limit: 10,
           });
+          entry.news = filterRecordsByAsOf(
+            rawNews,
+            state.researchAsOf,
+            ["published_at", "publish_time", "date", "time", "datetime"],
+            state.strictPit
+          );
         } catch {
           // Non-fatal.
         }
         if (mkt.toLowerCase() === "us") {
           try {
-            entry.filings = await scoped.invoke("context_analyst", "stock_filings", {
+            const rawFilings = await scoped.invoke("context_analyst", "stock_filings", {
               market: "us",
               code: code.toUpperCase(),
               form_types: "10-K,10-Q,8-K",
-              limit: 5,
+              limit: 10,
             });
+            entry.filings = filterRecordsByAsOf(
+              rawFilings,
+              state.researchAsOf,
+              ["filing_date", "available_at", "date"],
+              state.strictPit
+            );
           } catch {
             // Non-fatal.
           }
@@ -327,39 +450,56 @@ export async function runResearchWorkflow(
       }
     }
 
+    const frozenEvidence = buildFrozenEvidenceBundle(
+      rawContext,
+      yquoterSupplement,
+      state.researchAsOf,
+      state.strictPit
+    );
+
     ctx.emit({
       type: "checkpoint",
       node: "intake",
       role: "context_analyst",
       summary:
-        `Pinned snapshot '${snapshotId}' (${rawContext.trading_days} days)` +
-        (Object.keys(yquoterSupplement).length > 0 ? " + Yquoter federated filings/news." : "."),
+        `Frozen evidence '${frozenEvidence.evidence_sha256.slice(0, 12)}' ` +
+        `(as_of=${state.researchAsOf}, strict_pit=${state.strictPit}, ${rawContext.trading_days} days)` +
+        (Object.keys(yquoterSupplement).length > 0 ? " + Yquoter PIT filings/news." : "."),
+      data: {
+        snapshotId,
+        asOf: state.researchAsOf,
+        strictPit: state.strictPit,
+        evidenceSha256: frozenEvidence.evidence_sha256,
+      },
     });
 
     return {
-      state: { ...state, snapshotId, marketContextRaw: rawContext, yquoterResearchSupplement: yquoterSupplement },
+      state: {
+        ...state,
+        snapshotId,
+        marketContextRaw: rawContext,
+        yquoterResearchSupplement: yquoterSupplement,
+        frozenEvidence,
+      },
       nextNode: "context_analyst",
     };
   });
 
   // Node 2: Context Analyst Agent (grounded regime & profile briefing)
   runner.addNode("context_analyst", async (state, ctx) => {
+    const contextPrompt = buildContextPrompt(state.frozenEvidence!, state.idea, state.profile);
+    const contextPromptSha256 = sha256Hex(contextPrompt);
     const res = await completeStructured(
       deps.llm,
       {
         roleTag: "context_analyst",
         systemPrompt:
           `You are Yquant's Context Analyst (${PROMPT_VERSIONS.contextAnalyst}). ` +
-          "Summarize market regime, volatility, filings, news catalysts, and account constraints honestly from deterministic data.",
+          "Summarize market regime, volatility, filings, news catalysts, and account constraints honestly from the frozen as-of evidence bundle.",
         messages: [
           {
             role: "user",
-            content: buildContextPrompt(
-              state.marketContextRaw!,
-              state.idea,
-              state.profile,
-              state.yquoterResearchSupplement
-            ),
+            content: contextPrompt,
           },
         ],
       },
@@ -382,16 +522,23 @@ export async function runResearchWorkflow(
       node: "context_analyst",
       role: "context_analyst",
       summary: `Context brief ready (${res.data.recommended_style}).`,
-      data: { usage: res.usage, promptVersion: PROMPT_VERSIONS.contextAnalyst },
+      data: {
+        usage: res.usage,
+        promptVersion: PROMPT_VERSIONS.contextAnalyst,
+        promptSha256: contextPromptSha256,
+        evidenceSha256: state.frozenEvidence?.evidence_sha256,
+      },
     });
     return {
-      state: { ...state, contextBrief: res.data, round: 1, astRepairAttempts: 0 },
+      state: { ...state, contextBrief: res.data, contextPromptSha256, round: 1, astRepairAttempts: 0 },
       nextNode: "strategy_architect",
     };
   });
 
   // Node 3: Strategy Architect Agent (generates readable annotated Python Strategy)
   runner.addNode("strategy_architect", async (state, ctx) => {
+    const architectPrompt = buildArchitectPrompt(state);
+    const architectPromptSha256 = sha256Hex(architectPrompt);
     const res = await completeStructured(
       deps.llm,
       {
@@ -399,7 +546,7 @@ export async function runResearchWorkflow(
         systemPrompt:
           `You are Yquant's Strategy Architect (${PROMPT_VERSIONS.strategyArchitect}). ` +
           "Translate ideas into transparent, readable, PIT-safe yquant.Strategy Python code so beginners learn by reading.",
-        messages: [{ role: "user", content: buildArchitectPrompt(state) }],
+        messages: [{ role: "user", content: architectPrompt }],
       },
       StrategyDraftSchema,
       {
@@ -423,12 +570,18 @@ export async function runResearchWorkflow(
       node: "strategy_architect",
       role: "strategy_architect",
       summary: `Drafted '${res.data.strategy_name}' (Round ${state.round}/${state.maxRounds}).`,
-      data: { usage: res.usage, diffLines: diff.length, promptVersion: PROMPT_VERSIONS.strategyArchitect },
+      data: {
+        usage: res.usage,
+        diffLines: diff.length,
+        promptVersion: PROMPT_VERSIONS.strategyArchitect,
+        promptSha256: architectPromptSha256,
+      },
     });
     return {
       state: {
         ...state,
         currentDraft: res.data,
+        architectPromptSha256,
         lastCodeDiff: diff,
       },
       nextNode: "ast_safety_gate",
@@ -486,6 +639,7 @@ export async function runResearchWorkflow(
       source_code: draft.source_code,
       profile: state.profile,
       initial_cash: state.initialCash,
+      strict_pit: state.strictPit,
       record_trial: true,
     });
     ctx.budget.recordToolCall();
@@ -657,12 +811,15 @@ export async function runResearchWorkflow(
     };
   });
 
+  const effectiveEndDate = request.endDate ?? "2025-06-30";
   const initialState: ResearchState = {
     sessionId,
     idea: request.idea,
     symbols: request.symbols,
     startDate: request.startDate,
-    endDate: request.endDate ?? "2025-06-30",
+    endDate: effectiveEndDate,
+    researchAsOf: request.asOf ?? effectiveEndDate,
+    strictPit: request.strictPit ?? true,
     profile: request.profile ?? "us_small_cash",
     initialCash: request.initialCash ?? 10000,
     useMockData: request.useMockData ?? false,

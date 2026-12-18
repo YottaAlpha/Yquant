@@ -299,12 +299,17 @@ export class MockQuantBridge implements QuantEngineBridge {
   async inspectMarketContext(args: InspectMarketContextArgs): Promise<MarketContextSummary> {
     this.callLog.push({ tool: "inspect_market_context", args: { ...args } });
     const sym = (args.symbols ?? "us:AAPL").split(",")[0].trim();
+    const effectiveEnd = args.as_of ?? args.end_date ?? "2025-06-30";
     return {
       snapshot_id: args.snapshot_id ?? "mock_snap_1",
+      as_of: effectiveEnd,
+      strict_pit: args.strict_pit ?? false,
       start_date: args.start_date ?? "2024-01-02",
-      end_date: args.end_date ?? "2025-06-30",
+      end_date: effectiveEnd,
       trading_days: 380,
       price_basis: "forward_adjusted",
+      excluded_estimated_financials: 0,
+      warnings: [],
       assets: {
         [sym]: {
           bars: 380,
@@ -478,8 +483,12 @@ export class MockQuantBridge implements QuantEngineBridge {
       account_id: args.account_id,
       profile_name: "us_small_cash",
       strategy_name: args.strategy,
-      trade_date: "2025-06-30",
+      trade_date: args.as_of ?? "2025-06-30",
+      fill_policy: args.fill_policy ?? "next_open",
       intents_emitted: 1,
+      pending_intents_queued: args.fill_policy === "same_close" ? 0 : 1,
+      pending_intents_executed: 0,
+      skipped_duplicate: false,
       fills: [],
       pending_approvals: args.require_approval !== false ? [approval] : [],
       rejected_evaluations: [],

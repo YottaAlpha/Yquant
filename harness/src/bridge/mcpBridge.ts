@@ -53,6 +53,8 @@ export interface InspectMarketContextArgs {
   symbols?: string;
   start_date?: string;
   end_date?: string;
+  as_of?: string;
+  strict_pit?: boolean;
   profile?: string;
   snapshot_id?: string;
   use_mock?: boolean;
@@ -70,6 +72,7 @@ export interface RunBacktestArgs {
   snapshot_id?: string;
   source_code?: string;
   max_position_weight?: number;
+  strict_pit?: boolean;
   use_mock?: boolean;
   mock_regime?: string;
 }
@@ -84,6 +87,7 @@ export interface DiagnoseStrategyArgs {
   params_json?: string;
   snapshot_id?: string;
   source_code?: string;
+  strict_pit?: boolean;
   trials_count?: number;
   record_trial?: boolean;
   include_markdown?: boolean;
@@ -108,9 +112,11 @@ export interface PaperStepArgs {
   symbols?: string;
   start_date?: string;
   end_date?: string;
+  as_of?: string;
   params_json?: string;
   snapshot_id?: string;
   require_approval?: boolean;
+  fill_policy?: "next_open" | "same_close";
   use_mock?: boolean;
   mock_regime?: string;
 }

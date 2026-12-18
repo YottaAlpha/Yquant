@@ -91,10 +91,15 @@ export const MarketContextAssetSchema = z
 export const MarketContextSummarySchema = z
   .object({
     snapshot_id: z.string().nullable().optional(),
+    as_of: z.string().optional(),
+    strict_pit: z.boolean().optional(),
     start_date: z.string(),
     end_date: z.string(),
     trading_days: z.number(),
     price_basis: z.string(),
+    excluded_estimated_financials: z.number().optional(),
+    warnings: z.array(z.string()).optional(),
+    evidence_sha256: z.string().optional(),
     assets: z.record(MarketContextAssetSchema),
     profile: ProfileDescriptorSchema.optional(),
   })
@@ -248,7 +253,11 @@ export const PaperStepSummarySchema = z
     profile_name: z.string(),
     strategy_name: z.string(),
     trade_date: z.string(),
+    fill_policy: z.string().default("next_open"),
     intents_emitted: z.number(),
+    pending_intents_queued: z.number().default(0),
+    pending_intents_executed: z.number().default(0),
+    skipped_duplicate: z.boolean().default(false),
     fills: z.array(z.record(z.unknown())).default([]),
     pending_approvals: z.array(z.record(z.unknown())).default([]),
     rejected_evaluations: z.array(z.record(z.unknown())).default([]),
